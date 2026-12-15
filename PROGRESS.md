@@ -4,14 +4,13 @@
 
 ## Текущий статус
 
-- **Текущий этап:** Этап 1 — Инициализация проекта и окружения (Ubuntu/Android)
-- **Текущий этап:** Этап 2 — `Schedule Core` (чистая логика, TDD) — завершён
-- **Текущая задача:** нет (ожидается подтверждение коммита Этапа 2)
-- **Статус:** все задачи 2.1–2.5 выполнены по TDD; 53/53 теста зелёные
+- **Текущий этап:** Этап 3 — Локальная БД (SQLite) и репозитории (TDD) — завершён
+- **Текущая задача:** нет (ожидается подтверждение коммита Этапа 3)
+- **Статус:** все задачи 3.1–3.3 выполнены по TDD; 90/90 тестов зелёные
 
 ## Следующий шаг
 
-Показать пользователю список изменённых файлов и получить подтверждение коммита Этапа 2. После коммита — Этап 3 (3.1 проектирование схемы SQLite).
+Показать пользователю список изменённых файлов и получить подтверждение коммита Этапа 3. После коммита — Этап 4 (ранний прототип Android-виджета, `expo-widgets`).
 
 ## История изменений
 
@@ -281,3 +280,95 @@
 
 **Что дальше:**
 - Коммит Этапа 2 после подтверждения пользователем, затем Этап 3 (SQLite/репозитории).
+
+### 2026-12-16 — Коммит Этапа 2
+
+- Сделан коммит `36b401c` (`Implement Schedule Core with TDD (Stage 2)`) после подтверждения пользователем.
+- В коммит вошли 13 файлов: доменные типы, `Schedule Core`, селекторы, утилиты тайминга и фикстуры с тестами, а также обновлённые `PLAN.md`/`PROGRESS.md`.
+
+### 2026-12-16 — Этап 3.1: схема SQLite (TDD)
+
+**Что сделано (RED → GREEN):**
+- RED: добавлен `src/storage/schema.test.ts` (7 тестов): версия схемы, 4 таблицы (`schedule_weeks`, `schedule_days`, `schedule_lessons`, `sync_metadata`), поля источника (`start_time`, `end_time`, `room`, `subgroup`, `format`), поля синхронизации, каскадные связи, индексы, ordered-инициализация. Тест упал: нет `./schema`.
+- GREEN: добавлен `src/storage/schema.ts`: `SCHEMA_VERSION = 1`, `SCHEMA_STATEMENTS`, `initializeSchema(db)`.
+
+**Спроектированная схема:**
+- `schedule_weeks(week_start PK, week_end, updated_at)` — снимок недели.
+- `schedule_days(id PK AUTOINCREMENT, week_start FK → schedule_weeks ON DELETE CASCADE, date, UNIQUE(week_start, date))`.
+- `schedule_lessons(id PK, day_id FK → schedule_days ON DELETE CASCADE, position, subject, room, start_time, end_time, subgroup, format)` — все поля пар из источника, без вычисления длительностей.
+- `sync_metadata(id PK CHECK(id=1), status, last_success_at, last_error, updated_at)` — одна строка статуса синхронизации.
+- Индексы: `idx_schedule_days_week`, `idx_schedule_lessons_day`.
+
+**Проверки:** 1 suite / 7 tests PASS; общий прогон после 3.1 — зелёный.
+
+**Технические решения:** схема — в коде (без отдельного `.sql`-файла), прикладной интерфейс `SchemaExecutor` — минимальный (`execAsync`), что позволяет тестировать без нативного модуля.
+
+### 2026-12-16 — Этап 3.2: репозиторий расписания (TDD)
+
+**Что сделано (RED → GREEN):**
+- RED: `src/storage/scheduleRepository.test.ts` (6 тестов) на `InMemoryScheduleRepository`: пустое хранилище, сохранение/чтение, замена существующей недели, выбор новой недели как latest, защита от регресса, изоляция мутаций. Упал: нет модуля.
+- GREEN: `src/storage/scheduleRepository.ts` — интерфейс `ScheduleRepository` + in-memory реализация с deep-copy.
+- RED: `src/storage/sqliteScheduleRepository.test.ts` (8 тестов) на SQL-билдеры, маппер строк и SQLite-репозиторий с fake DB. Упал: нет модуля.
+- GREEN: `src/storage/sqliteScheduleRepository.ts` — узкий интерфейс `SqliteDatabase`, `buildReplaceStatements`, `encodeLessonId`, `mapWeekRows`, `createSqliteScheduleRepository`.
+- RED: `src/storage/sqliteDatabase.test.ts` (1 тест) с `jest.mock('expo-sqlite')` на открытие БД и инициализацию схемы. Упал: нет модуля.
+- GREEN: `src/storage/sqliteDatabase.ts` — `openScheduleDatabase()` через `expo-sqlite` + `initializeSchema`.
+- Зависимость установлена: `expo-sqlite@58.0.19` (`npx expo install expo-sqlite`, plugin `expo-sqlite` добавлен в `app.json`).
+
+**Проверки:** 10 suites, 75 tests — PASS; `npx tsc --noEmit` — без ошибок.
+
+**Технические решения:**
+- Замена недели = upsert в `schedule_weeks` + `DELETE FROM schedule_days WHERE week_start = ?` (каскадно удаляются старые уроки) + вставка дней/уроков; `updated_at` передаётся параметром.
+- ID урока в БД композитный `weekStart|date|lessonId`, при чтении декодируется обратно в доменный `Lesson.id`.
+- Пустые дни сохраняются и возвращаются (`LEFT JOIN schedule_lessons`, строчки без урока превращаются в `lessons: []`).
+- Платформенный слой завернут в узкий `SqliteDatabase` — unit-тесты работают с fake DB, без эмулятора.
+- `expo-sqlite` — open-source зависимость из `SPEC.md`, платных/проприетарных пакетов не добавлялось.
+
+**Блокеры / риски:**
+- Реальная SQLite-сборка/запуск на Android не проверялись (Этап 4+); unit-тесты покрывают только SQL-генерацию, маппинг и вызовы адаптера.
+- Транзакционность замены (`withTransactionAsync`) пока не реализована — последовательные `runAsync`; можно добавить на интеграции с нативной БД.
+- `npm audit` по-прежнему сообщает о 22 moderate-уязвимостях транзитивных зависимостей Expo — не блокирует этап.
+
+**Что дальше:**
+- 3.3: тесты и реализация `SyncMetadataRepository` + offline-fallback сервиса.
+
+### 2026-12-16 — Этап 3.3: статус синхронизации и офлайн (TDD)
+
+**Что сделано (RED → GREEN):**
+- RED: `src/storage/syncMetadataRepository.test.ts` (9 тестов): idle-старт, успех, ошибка с сохранением последнего успеха, очистка ошибки, маппинг SQLite-строки, upsert, чтение/запись через адаптер. Упал: нет модуля.
+- GREEN: `src/storage/syncMetadataRepository.ts` — `SyncStatus`, `SyncMetadata`, `SyncMetadataRepository`, `InMemorySyncMetadataRepository`, `mapSyncRow`, `buildSyncUpsertStatement`, `createSqliteSyncMetadataRepository`.
+- RED: `src/storage/offlineScheduleService.test.ts` (6 тестов): чтение кеша, пустое хранилище, успешный refresh, fallback при сетевой ошибке, fallback без кеша, не-Error исключение. Упал: нет модуля.
+- GREEN: `src/storage/offlineScheduleService.ts` — `createOfflineScheduleService({ scheduleRepository, metadataRepository, fetchSchedule, now })` с методами `load()` и `refresh()`.
+
+**Проверки:** 12 suites, 90 tests — PASS; `npx tsc --noEmit` — без ошибок.
+
+**Технические решения:**
+- Статусы: `idle` → `success`/`error`; при ошибке `lastSuccessAt` сохраняется, `updatedAt` обновляется, при последующем успехе `lastError` очищается.
+- SQLite: одна строка `sync_metadata` с `id = 1` через upsert; и in-memory, и SQLite-репозитории реализуют одинаковый контракт.
+- Offline-сервис полностью чистый: зависимости инъектируются (репозитории, `fetchSchedule`, `now`), поэтому тестируется без сети и нативного кода.
+- При падении `fetchSchedule` данные в `ScheduleRepository` не перезаписываются; возвращается последний снимок + статус ошибки и `fromCache: true`.
+
+**Блокеры / риски:**
+- Источник `fetchSchedule` ещё не реализован (Этап 5); тесты используют фикстуры и управляемый фейк.
+- Реальное поведение `expo-sqlite` на устройстве не проверялось — только контракты и SQL-генерация; интеграция в Этапе 4/5.
+
+### 2026-12-16 — Этап 3: финальная проверка
+
+**Проверки:**
+- `npm test`: 12 suites, 90 tests — PASS.
+- `npx tsc --noEmit`: без ошибок.
+- Все задачи `PLAN.md` 3.1–3.3 отмечены выполненными.
+
+**Итог архитектуры хранения (SPEC.md 5.2/3.3):**
+- `src/storage/schema.ts` — версия и SQL схемы (`schedule_weeks`, `schedule_days`, `schedule_lessons`, `sync_metadata`) + `initializeSchema`.
+- `src/storage/sqliteDatabase.ts` — открытие `expo-sqlite` БД `myvidget.db` и применение схемы.
+- `src/storage/scheduleRepository.ts` — контракт + in-memory реализация (для тестов и будущих адаптеров).
+- `src/storage/sqliteScheduleRepository.ts` — SQL-билдеры, маппинг строк, SQLite-репозиторий через узкий `SqliteDatabase`.
+- `src/storage/syncMetadataRepository.ts` — статус синхронизации (память + SQLite).
+- `src/storage/offlineScheduleService.ts` — чтение кеша и offline-fallback при ошибке синхронизации.
+
+**Блокеры / риски Этапа 3:**
+- Транзакции при замене недели не реализованы (последовательные `runAsync`); можно усилить при интеграции с нативной БД.
+- `expo-sqlite` добавлен (`58.0.19`, config plugin); реальная сборка Android ещё не запускалась.
+
+**Что дальше:**
+- Коммит Этапа 3 после подтверждения пользователем, затем Этап 4 (`expo-widgets`, прототип виджета).
