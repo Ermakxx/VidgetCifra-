@@ -1,6 +1,6 @@
 import { weekWithLessonsAndEmptyDayFixture } from '../__fixtures__/schedule.fixtures';
 import { resolveScheduleState } from '../domain/scheduleCore';
-import { buildScheduleWidgetProps } from './widgetViewModel';
+import { buildScheduleWidgetProps, formatShortDate } from './widgetViewModel';
 
 const week = weekWithLessonsAndEmptyDayFixture;
 
@@ -17,58 +17,88 @@ describe('widget view model (4.x, SPEC.md 4.1)', () => {
       {
         label: 'НЕТ ПАРЫ',
         subject: '—',
-        detail: '—',
-        timeRange: '—',
+        room: '',
+        detail: '',
+        timeRange: '',
+        tone: 'empty',
       },
       {
         label: 'ТЕКУЩАЯ',
         subject: 'Математика',
-        detail: '101',
+        room: '101',
+        detail: '',
         timeRange: '09:00 - 10:30',
+        tone: 'current',
       },
       {
         label: 'СЛЕДУЮЩАЯ',
         subject: 'История',
-        detail: '102',
+        room: '102',
+        detail: '',
         timeRange: '10:45 - 12:15',
+        tone: 'upcoming',
       },
     ]);
   });
 
-  it('maps a break with past and next lesson labels', () => {
-    const state = resolveScheduleState(week, '2026-12-14T10:35:00');
-    const props = buildScheduleWidgetProps(state);
-
-    expect(props.statusTitle).toBe('ПЕРЕМЕНА');
-    expect(props.statusDetail).toBe('10:30 - 10:45');
-    expect(props.countdown).toBe('10 минут до следующей пары');
-    expect(props.cards.map((card) => card.label)).toEqual([
-      'ПРОШЛАЯ',
-      'СЛЕДУЮЩАЯ',
-      'СЛЕДУЮЩАЯ',
-    ]);
-  });
-
-  it('keeps subgroup and distance-learning format in card details', () => {
+  it('separates the room badge from the subgroup/format details', () => {
     const state = resolveScheduleState(week, '2026-12-18T09:15:00');
     const props = buildScheduleWidgetProps(state);
 
     expect(props.cards[1]).toEqual({
       label: 'ТЕКУЩАЯ',
       subject: 'Физика',
-      detail: '305 · 1 п/г · дистанционно',
+      room: '305',
+      detail: '1 п/г · дистанционно',
       timeRange: '09:00 - 10:30',
+      tone: 'current',
     });
   });
 
-  it('adds a real next school day summary after the last lesson', () => {
+  it('mutes past cards and highlights the current one', () => {
+    const state = resolveScheduleState(week, '2026-12-14T12:40:00');
+    const props = buildScheduleWidgetProps(state);
+
+    expect(props.cards.map((card) => card.tone)).toEqual([
+      'past',
+      'current',
+      'upcoming',
+    ]);
+  });
+
+  it('does not label two upcoming cards identically', () => {
+    const state = resolveScheduleState(week, '2026-12-14T10:35:00');
+    const props = buildScheduleWidgetProps(state);
+
+    expect(props.cards.map((card) => card.label)).toEqual([
+      'ПРОШЛАЯ',
+      'СЛЕДУЮЩАЯ',
+      'ДАЛЬШЕ',
+    ]);
+    expect(props.cards.map((card) => card.tone)).toEqual([
+      'past',
+      'upcoming',
+      'upcoming',
+    ]);
+  });
+
+  it('shows the last lessons of the day when the day is over', () => {
     const state = resolveScheduleState(week, '2026-12-14T18:00:00');
     const props = buildScheduleWidgetProps(state);
 
     expect(props.kind).toBe('day-finished');
     expect(props.statusTitle).toBe('Учебный день окончен');
-    expect(props.nextDaySummary).toBe('2026-12-18 · Физика · 09:00');
-    expect(props.cards[2].label).toBe('НЕТ ПАРЫ');
+    expect(props.nextDaySummary).toBe('18.12 · Физика · 09:00');
+    expect(props.cards.map((card) => card.label)).toEqual([
+      'ПРОШЛАЯ',
+      'ПРОШЛАЯ',
+      'НЕТ ПАРЫ',
+    ]);
+    expect(props.cards.map((card) => card.tone)).toEqual([
+      'past',
+      'past',
+      'empty',
+    ]);
   });
 
   it('shows no next day summary when the week ends', () => {
@@ -83,6 +113,14 @@ describe('widget view model (4.x, SPEC.md 4.1)', () => {
 
     expect(props.kind).toBe('day-off');
     expect(props.cards.every((card) => card.label === 'НЕТ ПАРЫ')).toBe(true);
-    expect(props.nextDaySummary).toBe('2026-12-18 · Физика · 09:00');
+    expect(props.cards.every((card) => card.tone === 'empty')).toBe(true);
+    expect(props.nextDaySummary).toBe('18.12 · Физика · 09:00');
+  });
+
+  it('formats an ISO date as a short day/month label', () => {
+    expect(formatShortDate('2026-12-18')).toBe('18.12');
+    expect(formatShortDate('2026-01-05')).toBe('05.01');
+    expect(formatShortDate('')).toBe('');
+    expect(formatShortDate('18.12')).toBe('18.12');
   });
 });

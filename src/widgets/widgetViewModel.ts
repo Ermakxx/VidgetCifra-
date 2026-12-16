@@ -1,10 +1,17 @@
 import type { Lesson, WidgetLessonCard, WidgetState } from '../domain/schedule';
 
+/** Visual weight of a card in the context column (SPEC.md 4.1.2). */
+export type WidgetCardTone = 'past' | 'current' | 'upcoming' | 'empty';
+
 export interface WidgetCardProps {
   label: string;
   subject: string;
+  /** Room badge ("101"), empty when the source has no room. */
+  room: string;
+  /** Subgroup / distance-learning notes without the room. */
   detail: string;
   timeRange: string;
+  tone: WidgetCardTone;
 }
 
 export interface ScheduleWidgetProps {
@@ -23,26 +30,49 @@ const CARD_LABELS: Record<WidgetLessonCard['state'], string> = {
   empty: 'НЕТ ПАРЫ',
 };
 
+const CARD_TONES: Record<WidgetLessonCard['state'], WidgetCardTone> = {
+  past: 'past',
+  current: 'current',
+  next: 'upcoming',
+  empty: 'empty',
+};
+
+/** The third card is the lesson after the next one — it must not repeat "СЛЕДУЮЩАЯ". */
+const FOLLOW_UP_LABEL = 'ДАЛЬШЕ';
+
 function lessonDetail(lesson: Lesson): string {
-  return [lesson.room, lesson.subgroup, lesson.format].filter(Boolean).join(' · ');
+  return [lesson.subgroup, lesson.format].filter(Boolean).join(' · ');
 }
 
-function mapCard(card: WidgetLessonCard): WidgetCardProps {
+function mapCard(card: WidgetLessonCard, label: string): WidgetCardProps {
   const lesson = card.lesson;
   if (!lesson) {
     return {
-      label: CARD_LABELS[card.state],
+      label,
       subject: '—',
-      detail: '—',
-      timeRange: '—',
+      room: '',
+      detail: '',
+      timeRange: '',
+      tone: CARD_TONES[card.state],
     };
   }
   return {
-    label: CARD_LABELS[card.state],
+    label,
     subject: lesson.subject,
+    room: lesson.room ?? '',
     detail: lessonDetail(lesson),
     timeRange: `${lesson.start} - ${lesson.end}`,
+    tone: CARD_TONES[card.state],
   };
+}
+
+/** `2026-12-18` -> `18.12`; anything unexpected is returned untouched. */
+export function formatShortDate(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) {
+    return isoDate;
+  }
+  return `${match[3]}.${match[2]}`;
 }
 
 function nextDaySummary(state: WidgetState): string {
@@ -51,13 +81,23 @@ function nextDaySummary(state: WidgetState): string {
   if (!day || !first) {
     return '';
   }
-  return `${day.date} · ${first.subject} · ${first.start}`;
+  return `${formatShortDate(day.date)} · ${first.subject} · ${first.start}`;
 }
 
 /** Pure adapter: Schedule Core state -> serialisable widget props (SPEC.md 5.2). */
 export function buildScheduleWidgetProps(
   state: WidgetState,
 ): ScheduleWidgetProps {
+  const labels = state.cards.map((card, index) => {
+    if (card.state !== 'next') {
+      return CARD_LABELS[card.state];
+    }
+    const previousNext = state.cards
+      .slice(0, index)
+      .some((previous) => previous.state === 'next');
+    return previousNext ? FOLLOW_UP_LABEL : CARD_LABELS.next;
+  });
+
   return {
     kind: state.kind,
     statusTitle: state.title,
@@ -65,9 +105,9 @@ export function buildScheduleWidgetProps(
     countdown: state.countdown ?? '',
     nextDaySummary: nextDaySummary(state),
     cards: [
-      mapCard(state.cards[0]),
-      mapCard(state.cards[1]),
-      mapCard(state.cards[2]),
+      mapCard(state.cards[0], labels[0]),
+      mapCard(state.cards[1], labels[1]),
+      mapCard(state.cards[2], labels[2]),
     ],
   };
 }

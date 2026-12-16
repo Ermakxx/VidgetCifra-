@@ -1,10 +1,11 @@
-import { Column, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
+import { Box, Column, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
 import {
   background,
+  cornerRadius,
   fillMaxHeight,
   fillMaxSize,
+  height,
   padding,
-  paddingAll,
   width,
 } from '@expo/ui/jetpack-compose/modifiers';
 import { createWidget } from 'expo-widgets';
@@ -12,8 +13,19 @@ import { initialWidgetProps } from './widgetScenarios';
 import type { ScheduleWidgetProps } from './widgetViewModel';
 
 /** Home screen widget: left focus card + right column of 3 context cards
- * (SPEC.md 4.1). Everything used by the layout is declared inside the
- * function because the widget runtime serialises only its body.
+ * (SPEC.md 4.1).
+ *
+ * `expo-widgets` serialises this component as source text and re-evaluates it
+ * in a separate Hermes runtime that only knows bundle globals, so every design
+ * token (palette, radii, sizes) has to live inside the function body.
+ *
+ * The Glance converter only implements `padding`, `width`, `height`,
+ * `fillMax*`, `background`, `cornerRadius` and `clickable` modifiers;
+ * flex weights, percentages and arrangements are silently dropped, so the split
+ * is expressed with concrete dp sizes for the default 374 x 210 dp widget
+ * (inner 354 x 190 dp): 205 + 8 + 141 = 354 dp, i.e. 58 % / 42 %.
+ *
+ * `src/widgets/widgetLayout.test.ts` guards the contract.
  */
 const ScheduleWidgetView = (
   props: ScheduleWidgetProps,
@@ -21,88 +33,259 @@ const ScheduleWidgetView = (
 ) => {
   'widget';
 
-  const dark = environment.colorScheme === 'dark';
-  const page = dark ? '#121417' : '#F4F6F8';
-  const focus = dark ? '#1E2228' : '#FFFFFF';
-  const card = dark ? '#262B33' : '#FFFFFF';
-  const primary = dark ? '#F2F4F7' : '#151A20';
-  const secondary = dark ? '#AEB7C2' : '#5A6672';
-  const accent = dark ? '#7FC4FF' : '#1565C0';
-  const empty = dark ? '#7A838E' : '#8A949E';
+  const dark = environment?.colorScheme === 'dark';
+  const isLesson = props.kind === 'lesson';
+  const isBreak = props.kind === 'break';
 
-  const statusLabel =
-    props.kind === 'lesson'
-      ? 'СЕЙЧАС'
-      : props.kind === 'break'
-        ? 'ПЕРЕМЕНА'
-        : 'РАСПИСАНИЕ';
+  const radius = 22;
+  const cardRadius = 14;
+  const gap = 8;
+  const pagePadding = 10;
+
+  // Left focus card 205 + gap 8 + right column 141 = 354 dp of inner width.
+  const focusWidth = 205;
+  const columnWidth = 141;
+  // Three equal cards: (190 - 2 * 8) / 3 = 58 dp.
+  const cardHeight = 58;
+
+  const page = dark ? '#181A20' : '#F4F6FA';
+  const surface = dark ? '#21252E' : '#FFFFFF';
+  const surfacePast = dark ? '#1B1F26' : '#ECEFF5';
+  const surfaceCurrent = isLesson
+    ? dark
+      ? '#252B3D'
+      : '#EEF0FE'
+    : isBreak
+      ? dark
+        ? '#332B1E'
+        : '#FDF3E4'
+      : dark
+        ? '#262B33'
+        : '#EEF1F6';
+
+  const textPrimary = dark ? '#F3F5F9' : '#141821';
+  const textSecondary = dark ? '#A9B2C0' : '#5C6573';
+  const textMuted = dark ? '#6F7783' : '#9AA3AF';
+
+  const accent = isLesson
+    ? dark
+      ? '#A9B4FF'
+      : '#3B49B4'
+    : isBreak
+      ? dark
+        ? '#FFC46B'
+        : '#A35F00'
+      : dark
+        ? '#C3CAD6'
+        : '#3E4A5F';
+
+  const chipBg = isLesson
+    ? dark
+      ? '#2A2F49'
+      : '#E7EAFF'
+    : isBreak
+      ? dark
+        ? '#3A2F1D'
+        : '#FDEFD8'
+      : dark
+        ? '#2B303A'
+        : '#ECEFF4';
+
+  const chipText = isLesson
+    ? dark
+      ? '#C3CBFF'
+      : '#3B49B4'
+    : isBreak
+      ? dark
+        ? '#FFD9A0'
+        : '#8A5000'
+      : dark
+        ? '#C3CAD6'
+        : '#3E4A5F';
+
+  const badgeBg = dark ? '#2A2F38' : '#E3E8F1';
+  const badgeText = dark ? '#C4CCD8' : '#4E5A6B';
+
+  const statusLabel = isLesson
+    ? 'СЕЙЧАС'
+    : isBreak
+      ? 'ПЕРЕМЕНА'
+      : 'РАСПИСАНИЕ';
+
+  const nextDayLine = props.nextDaySummary
+    ? `Далее: ${props.nextDaySummary}`
+    : '';
 
   const cards = [props.cards[0], props.cards[1], props.cards[2]];
 
   return (
-    <Row modifiers={[fillMaxSize(), background(page), paddingAll(8)]}>
-      <Column
-        modifiers={[
-          width(130),
-          fillMaxHeight(),
-          background(focus),
-          padding(10, 8, 10, 8),
-        ]}
-      >
-        <Text
-          color={accent}
-          style={{ fontSize: 10, fontWeight: 'bold' }}
-          maxLines={1}
+    <Box
+      modifiers={[
+        fillMaxSize(),
+        background(page),
+        cornerRadius(radius),
+        padding(pagePadding, pagePadding, pagePadding, pagePadding),
+      ]}
+    >
+      <Row modifiers={[fillMaxSize()]}>
+        <Box
+          modifiers={[
+            width(focusWidth),
+            fillMaxHeight(),
+            background(surface),
+            cornerRadius(cardRadius),
+            padding(14, 12, 14, 12),
+          ]}
+          contentAlignment="topStart"
         >
-          {statusLabel}
-        </Text>
-        <Text
-          color={primary}
-          style={{ fontSize: 15, fontWeight: 'bold' }}
-          maxLines={2}
-        >
-          {props.statusTitle}
-        </Text>
-        <Text color={secondary} style={{ fontSize: 10 }} maxLines={1}>
-          {props.statusDetail}
-        </Text>
-        <Text color={accent} style={{ fontSize: 11 }} maxLines={2}>
-          {props.countdown}
-        </Text>
-        <Text color={secondary} style={{ fontSize: 9 }} maxLines={2}>
-          {props.nextDaySummary}
-        </Text>
-      </Column>
+          <Column>
+            <Box
+              modifiers={[
+                background(chipBg),
+                cornerRadius(7),
+                padding(8, 3, 8, 3),
+              ]}
+            >
+              <Text
+                color={chipText}
+                style={{ fontSize: 9, fontWeight: 'bold' }}
+                maxLines={1}
+              >
+                {statusLabel}
+              </Text>
+            </Box>
 
-      <Spacer modifiers={[width(8)]} />
+            <Spacer modifiers={[height(8)]} />
 
-      <Column modifiers={[width(150), fillMaxHeight()]}>
-        {cards.map((item, index) => (
-          <Column
-            key={index}
-            modifiers={[
-              background(card),
-              padding(6, 5, 6, 5),
-              width(150),
-            ]}
-          >
             <Text
-              color={item.subject === '—' ? empty : accent}
-              style={{ fontSize: 9, fontWeight: 'bold' }}
+              color={textPrimary}
+              style={{ fontSize: 17, fontWeight: 'bold' }}
+              maxLines={2}
+            >
+              {props.statusTitle}
+            </Text>
+
+            <Spacer modifiers={[height(3)]} />
+
+            <Text
+              color={textSecondary}
+              style={{ fontSize: 11, fontWeight: '500' }}
               maxLines={1}
             >
-              {item.label}
-            </Text>
-            <Text color={primary} style={{ fontSize: 12 }} maxLines={1}>
-              {item.subject}
-            </Text>
-            <Text color={secondary} style={{ fontSize: 8 }} maxLines={1}>
-              {item.detail} {item.timeRange}
+              {props.statusDetail}
             </Text>
           </Column>
-        ))}
-      </Column>
-    </Row>
+
+          <Box modifiers={[fillMaxSize()]} contentAlignment="bottomStart">
+            <Column>
+              <Text
+                color={accent}
+                style={{ fontSize: 15, fontWeight: 'bold' }}
+                maxLines={2}
+              >
+                {props.countdown}
+              </Text>
+
+              {nextDayLine ? (
+                <>
+                  <Spacer modifiers={[height(3)]} />
+                  <Text
+                    color={textMuted}
+                    style={{ fontSize: 9 }}
+                    maxLines={2}
+                  >
+                    {nextDayLine}
+                  </Text>
+                </>
+              ) : null}
+            </Column>
+          </Box>
+        </Box>
+
+        <Spacer modifiers={[width(gap)]} />
+
+        <Column modifiers={[width(columnWidth), fillMaxHeight()]}>
+          {cards.map((item, index) => {
+            const cardColor =
+              item.tone === 'past'
+                ? surfacePast
+                : item.tone === 'current'
+                  ? surfaceCurrent
+                  : surface;
+
+            return (
+              <Column
+                key={index}
+                modifiers={[
+                  height(cardHeight + gap),
+                  padding(0, 0, 0, index === cards.length - 1 ? 0 : gap),
+                ]}
+              >
+                <Column
+                  modifiers={[
+                    fillMaxSize(),
+                    background(cardColor),
+                    cornerRadius(cardRadius),
+                    padding(9, 6, 9, 6),
+                  ]}
+                >
+                  <Row>
+                    <Text
+                      color={item.tone === 'current' ? accent : textMuted}
+                      style={{ fontSize: 8, fontWeight: 'bold' }}
+                      maxLines={1}
+                    >
+                      {item.label}
+                    </Text>
+
+                    {item.room ? (
+                      <>
+                        <Spacer modifiers={[width(5)]} />
+                        <Box
+                          modifiers={[
+                            background(badgeBg),
+                            cornerRadius(5),
+                            padding(5, 1, 5, 1),
+                          ]}
+                        >
+                          <Text
+                            color={badgeText}
+                            style={{ fontSize: 8, fontWeight: 'bold' }}
+                            maxLines={1}
+                          >
+                            {item.room}
+                          </Text>
+                        </Box>
+                      </>
+                    ) : null}
+                  </Row>
+
+                  <Spacer modifiers={[height(3)]} />
+
+                  <Text
+                    color={
+                      item.tone === 'past' ? textSecondary : textPrimary
+                    }
+                    style={{ fontSize: 13, fontWeight: 'bold' }}
+                    maxLines={1}
+                  >
+                    {item.subject}
+                  </Text>
+
+                  <Spacer modifiers={[height(2)]} />
+
+                  <Text color={textSecondary} style={{ fontSize: 9 }} maxLines={1}>
+                    {item.detail
+                      ? `${item.timeRange} · ${item.detail}`
+                      : item.timeRange}
+                  </Text>
+                </Column>
+              </Column>
+            );
+          })}
+        </Column>
+      </Row>
+    </Box>
   );
 };
 

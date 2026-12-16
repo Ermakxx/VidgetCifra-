@@ -44,7 +44,7 @@ describe('widget test scenarios (4.3, SPEC.md 6.1)', () => {
 
   it('keeps the real next school day in the day-finished scenario', () => {
     expect(buildScenarioProps('dayFinished').nextDaySummary).toBe(
-      '2026-12-18 · Физика · 09:00',
+      '18.12 · Физика · 09:00',
     );
   });
 });
