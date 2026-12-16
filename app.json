@@ -23,7 +23,28 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "ScheduleWidget",
+              "displayName": "Расписание",
+              "description": "Текущая пара, перемена и ближайшие пары",
+              "android": {
+                "minWidth": 300,
+                "minHeight": 150,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./src/widgets/ScheduleWidget.tsx"
+              }
+            }
+          ]
+        }
+      ]
     ]
   }
 }
