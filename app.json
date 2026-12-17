@@ -17,7 +17,24 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.myvidget.app",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": false,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "j.zifra42.ru",
+              "pathPrefix": "/dist"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -44,7 +61,8 @@
             }
           ]
         }
-      ]
+      ],
+      "expo-background-task"
     ]
   }
 }

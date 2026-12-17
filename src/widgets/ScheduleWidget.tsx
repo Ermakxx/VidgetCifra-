@@ -12,6 +12,7 @@ import {
   fillMaxHeight,
   fillMaxSize,
   height,
+  openURL,
   padding,
   width,
 } from '@expo/ui/jetpack-compose/modifiers';
@@ -39,6 +40,8 @@ const ScheduleWidgetView = (
   environment: { colorScheme?: 'light' | 'dark' },
 ) => {
   'widget';
+
+  const scheduleUrl = 'https://j.zifra42.ru/dist/';
 
   const dark = environment?.colorScheme === 'dark';
   const isLesson = props.kind === 'lesson';
@@ -139,6 +142,7 @@ const ScheduleWidgetView = (
         background(page),
         cornerRadius(radius),
         padding(pagePadding, pagePadding, pagePadding, pagePadding),
+        openURL(scheduleUrl),
       ]}
     >
       <Row modifiers={[fillMaxSize()]}>

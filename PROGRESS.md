@@ -4,14 +4,14 @@
 
 ## Текущий статус
 
-- **Текущий этап:** Этап 5 — Авторизация WebView и парсер `j.zifra42.ru/dist/` (с фикстурами)
-- **Текущая задача:** задачи 5.1–5.4 реализованы и покрыты unit-тестами (TDD)
-- **Статус:** все unit-тесты зелёные (22 suites, 159/159), `tsc --noEmit` без ошибок; готово к коммиту Этапа 5 после подтверждения пользователем
-- **Ограничения проверки:** живой ответ `schedule.php` требует авторизованной сессии, поэтому фикстуры расписания составлены по схеме из клиентского бандла (обезличенные); ручная проверка WebView в эмуляторе не выполнялась — `react-native-webview` требует пересборки APK
+- **Текущий этап:** Этап 6 — Фоновая синхронизация и обновление виджета по расписанию
+- **Текущая задача:** задачи 6.1–6.4 реализованы и покрыты unit-тестами (TDD)
+- **Статус:** все unit-тесты зелёные (34 suites, 204/204), `tsc --noEmit` без ошибок; готово к коммиту Этапа 6 после подтверждения пользователем
+- **Ограничения проверки:** живой ответ `schedule.php` требует авторизованной сессии, фикстуры расписания синтетические; ручная проверка точных будильников, фоновой задачи, deep-link и WebView в эмуляторе требует пересборки APK с новыми нативными модулями
 
 ## Следующий шаг
 
-Коммит Этапа 5 (после подтверждения), затем ручная проверка WebView/снятие живых обезличенных фикстур при необходимости и Этап 6 — фоновая синхронизация и обновление виджета.
+Коммит Этапа 6 (после подтверждения), пересборка debug APK и ручная проверка в эмуляторе `emulator-5554` (будильники, фоновая синхронизация, тап по виджету/WebView), затем Этап 7 — UI приложения и финальное E2E/UI тестирование.
 
 ## История изменений
 
@@ -533,3 +533,52 @@
 - Живой авторизованный ответ `schedule.php` не снят (нужен вход пользователем); фикстуры расписания синтетические по фактической схеме, не содержат персональных данных.
 - Ручная проверка WebView и сохранения сессии после перезапуска в эмуляторе требует пересборки APK (`react-native-webview` добавлен в нативные зависимости) и не выполнялась по договорённости.
 - Если сервер отдаёт `subgroup`/`format` в иных значениях, парсер может потребовать уточнения по живому ответу.
+
+
+### 2026-12-17 — Этап 6: фоновая синхронизация, точные будильники и обновление виджета из БД (TDD)
+
+**Что сделано (RED → GREEN):**
+
+- **6.1 Точные AlarmManager-триггеры:**
+  - `src/widgets/widgetScheduler.ts` — чистые `computeWidgetTriggerTimes`/`buildWidgetTimeline`: границы начала/окончания пар и перемен из данных недели, уникальные сортированные будущие моменты, лимит 64; `widgetScheduler.test.ts` (6 тестов).
+  - `src/widgets/widgetAlarmScheduler.ts` — адаптер `createWidgetAlarmScheduler` (отмена старых будильников, затем планирование timeline, пропуск schedule при пустом timeline); `widgetAlarmScheduler.test.ts` (4 теста).
+  - `src/widgets/widgetAlarmBridge.ts` — сериализация timeline в JSON для нативного модуля; `widgetAlarmBridge.test.ts` (1 тест).
+  - Локальный Expo-модуль `modules/widget-alarm`: `WidgetAlarmModule` (`scheduleTimeline`, `cancelAlarms`), `WidgetAlarmScheduler` (SharedPreferences `myvidget.widget_alarm`, точные `AlarmManager.setExactAndAllowWhileIdle` с fallback `setAndAllowWhileIdle`, уникальные PendingIntent по data URI, запись props в `expo.modules.widgets`/`__expo_widgets_ScheduleWidget_props` и broadcast обновления `ScheduleWidgetProvider`), `ScheduleAlarmReceiver`; манифест модуля объявляет `SCHEDULE_EXACT_ALARM` и неэкспортируемый receiver. Автолинковка проверена через `expo-modules-autolinking resolve --platform android`.
+
+- **6.2 Периодическая фоновая синхронизация (15–30 мин):**
+  - Установлены open-source `expo-background-task` и `expo-task-manager` через `npx expo install`; config plugin `expo-background-task` добавлен в `app.json`.
+  - `src/sync/backgroundSync.ts` — раннер: refresh, затем всегда обновление виджета из кеша (офлайн не ломает отображение), статус success/error и fromCache/widgetUpdated; `backgroundSync.test.ts` (5 тестов).
+  - `src/sync/backgroundSyncTask.ts` — `defineBackgroundSyncTask`/`registerBackgroundSync` с интервалом 15 мин (clamp 15–30), маппинг исходов в числовые `BackgroundTaskResult` для production; `backgroundSyncTask.test.ts` (3 теста) и `backgroundTaskProduction.test.ts` (2 теста).
+  - `src/sync/fetchScheduleTransport.ts` — RN fetch-транспорт с `credentials: 'include'` (переиспользует cookie WebView через `ForwardingCookieHandler`/CookieManager), JSON/raw-ответы, читаемая ошибка `Нет связи с сервером`; `fetchScheduleTransport.test.ts` (3 теста).
+  - `src/storage/settingsRepository.ts` — in-memory и SQLite-репозиторий группы (`app_settings`); `settingsRepository.test.ts` (2 теста).
+  - `src/runtime/scheduleRuntime.ts` — оркестрация: загрузка кеша → пайплайн виджета, refresh по сохранённой группе, сохранение группы из `auth/me.php`, регистрация фоновой задачи; `scheduleRuntime.test.ts` (7 тестов).
+  - `index.ts` — глобальное `TaskManager.defineTask` до `registerRootComponent`, headless-исполнитель вызывает runtime refresh.
+
+- **6.3 Тап по виджету:**
+  - `src/widgets/widgetTapAction.ts` — чистый резолвер (`in-app-webview`/`browser`, проверка URL `https://j.zifra42.ru/dist/`); `widgetTapAction.test.ts` (5 тестов).
+  - `src/widgets/ScheduleWidget.tsx` — `openURL('https://j.zifra42.ru/dist/')` на корневом `Box` (URL внутри `'widget'`-функции для Hermes); `widgetOpenUrlLayout.test.ts` (2 теста).
+  - `app.json` — `android.intentFilters` для `VIEW`/`DEFAULT`/`BROWSABLE` (`https`, host `j.zifra42.ru`, pathPrefix `/dist`); тот же фильтр продублирован в локально сгенерированном `android/app/src/main/AndroidManifest.xml` (каталог `android` в `.gitignore`).
+  - `App.tsx` — обработка `Linking.getInitialURL()` и события `url`: открытие встроенного `AuthWebView`, fallback в системный браузер через `Linking.openURL`.
+
+- **6.4 Единый production-пайплайн БД → Schedule Core → view model → виджет:**
+  - `src/widgets/widgetUpdatePipeline.ts` — `createWidgetUpdatePipeline` читает последнюю неделю из репозитория, считает `resolveScheduleState` → `buildScheduleWidgetProps` → `updateSnapshot`, затем пересчитывает точные будильники; `widgetUpdatePipeline.test.ts` (5 тестов).
+  - `src/runtime/productionRuntime.ts` — ленивый singleton, связывающий `openScheduleDatabase` + SQLite-репозитории расписания/метаданных/настроек, `ScheduleWidget.updateSnapshot`, нативный `WidgetAlarm`, `createZifraSyncService` поверх fetch-транспорта и `ZIFRA_LESSON_TIMES`, регистрацию фоновой задачи.
+  - `App.tsx` — прототипные кнопки-сценарии заменены на production-поток: загрузка кеша/обновление виджета при старте, статус синхронизации, кнопка «Обновить расписание», вход через WebView с сохранением группы и последующим обновлением.
+
+**Проверки:**
+- RED→GREEN по каждому новому модулю; полный `npm test`: 34 suites, 204/204 tests — PASS.
+- `npx tsc --noEmit` — без ошибок.
+- `npx expo-modules-autolinking resolve --platform android` — локальный модуль `widget-alarm` и новые `expo-background-task`/`expo-task-manager` обнаружены.
+- `PLAN.md` 6.1–6.4 отмечены выполненными.
+
+**Технические решения:**
+- Точные будильники планируются только на границы пар/перемен, полученные из данных расписания (SPEC.md 3.4/5.1); при отсутствии разрешения `SCHEDULE_EXACT_ALARM` используется `setAndAllowWhileIdle` fallback.
+- Снимки виджета для будущих границ считаются заранее в JS и передаются в нативный модуль JSON; `ScheduleAlarmReceiver` при срабатывании пишет нужный snapshot в SharedPreferences `expo-widgets` и инициирует broadcast обновления провайдера без запуска JS.
+- Фоновая задача использует WorkManager через `expo-background-task` (минимальный интервал 15 минут); headless-исполнитель переиспользует тот же runtime и обновляет виджет из SQLite даже при ошибке сети.
+- Cookie сессии WebView переиспользуются сетевым слоем RN через `credentials: 'include'` (Android WebView CookieManager <=> RN ForwardingCookieHandler).
+- Группа пользователя сохраняется в SQLite (`app_settings`), чтобы фоновая синхронизация знала группу без открытого WebView.
+
+**Блокеры / риски:**
+- Руная проверка точных будильников, фоновой синхронизации, deep-link/тапа и WebView в эмуляторе не выполнялась в этой сессии: требуется пересборка debug APK (новые нативные зависимости и локальный модуль `widget-alarm`).
+- Живой авторизованный ответ `schedule.php` по-прежнему не снят; используются синтетические фикстуры по фактической схеме.
+- `android/` не отслеживается git (`.gitignore`); изменения манифеста для deep-link воспроизводятся из `app.json` при prebuild, а манифест локального модуля и его Kotlin-код версионируются в `modules/widget-alarm`.
