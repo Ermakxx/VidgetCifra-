@@ -1,0 +1,38 @@
+[
+  {
+    "date": "2026-12-14",
+    "number": 1,
+    "subject": "Математика",
+    "teacher": "Иванова А. А.",
+    "room": "101",
+    "subgroup": "",
+    "groupName": "Веб-221"
+  },
+  {
+    "date": "2026-12-14",
+    "number": 2,
+    "subject": "История",
+    "teacher": "Петров Б. Б.",
+    "room": "102",
+    "subgroup": "",
+    "groupName": "Веб-221"
+  },
+  {
+    "date": "2026-12-14",
+    "number": 3,
+    "subject": "Английский язык",
+    "teacher": "Сидорова В. В.",
+    "room": "203",
+    "subgroup": "1",
+    "groupName": "Веб-221"
+  },
+  {
+    "date": "2026-12-14",
+    "number": 3,
+    "subject": "Английский язык",
+    "teacher": "Кузнецов Г. Г.",
+    "room": "204",
+    "subgroup": "2",
+    "groupName": "Веб-221"
+  }
+]

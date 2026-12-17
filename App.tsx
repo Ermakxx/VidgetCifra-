@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
   ScrollView,
@@ -7,18 +8,49 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
+import { AuthWebView } from './src/auth/AuthWebView';
+import type { AuthProbeResult } from './src/auth/authSession';
 import ScheduleWidget from './src/widgets/ScheduleWidget';
 import { WIDGET_SCENARIOS } from './src/widgets/widgetScenarios';
 import { createWidgetUpdater } from './src/widgets/widgetUpdater';
 
 const widgetUpdater = createWidgetUpdater(ScheduleWidget);
 
-/** Stage 4 prototype screen: switch the widget between fixtures by hand. */
+function describeSession(result: AuthProbeResult): string {
+  if (result.status === 'authenticated') {
+    const label = result.user?.fullName ?? result.user?.login;
+    return label ? `Сессия активна: ${label}` : 'Сессия активна';
+  }
+  if (result.status === 'offline') {
+    return 'Нет связи с сайтом колледжа';
+  }
+  return 'Требуется вход в расписание';
+}
+
+/** Prototype screen: fixture switch + WebView auth entry (tasks 4.x/5.2). */
 export default function App() {
   const dark = useColorScheme() === 'dark';
   const text = dark ? '#F2F4F7' : '#151A20';
   const surface = dark ? '#1E2228' : '#FFFFFF';
   const page = dark ? '#121417' : '#F4F6F8';
+  const [authOpen, setAuthOpen] = useState(false);
+  const [sessionStatus, setSessionStatus] = useState(
+    'Вход в расписание не выполнялся',
+  );
+
+  if (authOpen) {
+    return (
+      <View style={[styles.container, { backgroundColor: page }]}>
+        <StatusBar style={dark ? 'light' : 'dark'} />
+        <AuthWebView
+          onClose={() => setAuthOpen(false)}
+          onAuthStateChange={(result) =>
+            setSessionStatus(describeSession(result))
+          }
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: page }]}>
@@ -28,6 +60,15 @@ export default function App() {
         <Text style={[styles.hint, { color: text }]}>
           Выберите состояние: виджет на главном экране обновится сразу.
         </Text>
+        <TouchableOpacity
+          style={[styles.button, { backgroundColor: surface }]}
+          onPress={() => setAuthOpen(true)}
+        >
+          <Text style={[styles.buttonText, { color: text }]}>
+            Вход в расписание (WebView)
+          </Text>
+        </TouchableOpacity>
+        <Text style={[styles.hint, { color: text }]}>{sessionStatus}</Text>
         {WIDGET_SCENARIOS.map((scenario) => (
           <TouchableOpacity
             key={scenario.id}

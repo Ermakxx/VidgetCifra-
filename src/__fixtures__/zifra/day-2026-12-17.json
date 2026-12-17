@@ -1,0 +1,22 @@
+{
+  "lessons": [
+    {
+      "date": "2026-12-17",
+      "number": 1,
+      "subject": "Базы данных",
+      "teacher": "Орлов Ж. Ж.",
+      "room": "401",
+      "subgroup": "2",
+      "groupName": "Веб-221"
+    },
+    {
+      "date": "2026-12-17",
+      "number": 2,
+      "subject": "Физическая культура",
+      "teacher": "Белов З. З.",
+      "room": "",
+      "subgroup": "",
+      "groupName": "Веб-221"
+    }
+  ]
+}
