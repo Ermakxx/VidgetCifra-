@@ -117,6 +117,37 @@ describe('widget view model (4.x, SPEC.md 4.1)', () => {
     expect(props.nextDaySummary).toBe('18.12 · Физика · 09:00');
   });
 
+  it('maps progress and the current room for an active lesson', () => {
+    const state = resolveScheduleState(week, '2026-12-14T09:15:00');
+    const props = buildScheduleWidgetProps(state);
+
+    expect(props.progress).toBeCloseTo(15 / 90);
+    expect(props.roomLine).toBe('ауд. 101');
+  });
+
+  it('maps progress and the next room for a break', () => {
+    const state = resolveScheduleState(week, '2026-12-14T10:35:00');
+    const props = buildScheduleWidgetProps(state);
+
+    expect(props.kind).toBe('break');
+    expect(props.progress).toBeCloseTo(5 / 15);
+    expect(props.roomLine).toBe('след. ауд. 102');
+  });
+
+  it('has no room line or progress for a finished day or day off', () => {
+    const finished = buildScheduleWidgetProps(
+      resolveScheduleState(week, '2026-12-14T18:00:00'),
+    );
+    const dayOff = buildScheduleWidgetProps(
+      resolveScheduleState(week, '2026-12-16T12:00:00'),
+    );
+
+    expect(finished.progress).toBe(0);
+    expect(finished.roomLine).toBe('');
+    expect(dayOff.progress).toBe(0);
+    expect(dayOff.roomLine).toBe('');
+  });
+
   it('formats an ISO date as a short day/month label', () => {
     expect(formatShortDate('2026-12-18')).toBe('18.12');
     expect(formatShortDate('2026-01-05')).toBe('05.01');

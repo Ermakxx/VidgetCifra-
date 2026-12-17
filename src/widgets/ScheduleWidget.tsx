@@ -1,4 +1,11 @@
-import { Box, Column, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
+import {
+  Box,
+  Column,
+  LinearProgressIndicator,
+  Row,
+  Spacer,
+  Text,
+} from '@expo/ui/jetpack-compose';
 import {
   background,
   cornerRadius,
@@ -47,6 +54,10 @@ const ScheduleWidgetView = (
   const columnWidth = 141;
   // Three equal cards: (190 - 2 * 8) / 3 = 58 dp.
   const cardHeight = 58;
+  // Inner focus card width: 205 - 2 * 14 = 177 dp.
+  const progressWidth = 177;
+  const progressHeight = 8;
+  const progressRadius = 4;
 
   const page = dark ? '#181A20' : '#F4F6FA';
   const surface = dark ? '#21252E' : '#FFFFFF';
@@ -105,6 +116,7 @@ const ScheduleWidgetView = (
 
   const badgeBg = dark ? '#2A2F38' : '#E3E8F1';
   const badgeText = dark ? '#C4CCD8' : '#4E5A6B';
+  const progressTrack = dark ? '#343B48' : '#E3E7EE';
 
   const statusLabel = isLesson
     ? 'СЕЙЧАС'
@@ -112,6 +124,8 @@ const ScheduleWidgetView = (
       ? 'ПЕРЕМЕНА'
       : 'РАСПИСАНИЕ';
 
+  const isActive = isLesson || isBreak;
+  const progress = Math.min(1, Math.max(0, props.progress || 0));
   const nextDayLine = props.nextDaySummary
     ? `Далее: ${props.nextDaySummary}`
     : '';
@@ -165,38 +179,63 @@ const ScheduleWidgetView = (
               {props.statusTitle}
             </Text>
 
-            <Spacer modifiers={[height(3)]} />
+            {props.statusDetail ? (
+              <>
+                <Spacer modifiers={[height(3)]} />
+                <Text
+                  color={textSecondary}
+                  style={{ fontSize: 11, fontWeight: '500' }}
+                  maxLines={1}
+                >
+                  {props.statusDetail}
+                </Text>
+              </>
+            ) : null}
 
-            <Text
-              color={textSecondary}
-              style={{ fontSize: 11, fontWeight: '500' }}
-              maxLines={1}
-            >
-              {props.statusDetail}
-            </Text>
+            {isActive ? (
+              <>
+                <Spacer modifiers={[height(12)]} />
+                <LinearProgressIndicator
+                  progress={progress}
+                  color={accent}
+                  trackColor={progressTrack}
+                  modifiers={[
+                    width(progressWidth),
+                    height(progressHeight),
+                    cornerRadius(progressRadius),
+                  ]}
+                />
+
+                <Spacer modifiers={[height(12)]} />
+
+                <Text
+                  color={accent}
+                  style={{ fontSize: 17, fontWeight: 'bold' }}
+                  maxLines={2}
+                >
+                  {props.countdown}
+                </Text>
+
+                {props.roomLine ? (
+                  <Text
+                    color={textPrimary}
+                    style={{ fontSize: 15, fontWeight: 'bold' }}
+                    maxLines={1}
+                    modifiers={[padding(0, 3, 0, 0)]}
+                  >
+                    {props.roomLine}
+                  </Text>
+                ) : null}
+              </>
+            ) : null}
           </Column>
 
           <Box modifiers={[fillMaxSize()]} contentAlignment="bottomStart">
             <Column>
-              <Text
-                color={accent}
-                style={{ fontSize: 15, fontWeight: 'bold' }}
-                maxLines={2}
-              >
-                {props.countdown}
-              </Text>
-
-              {nextDayLine ? (
-                <>
-                  <Spacer modifiers={[height(3)]} />
-                  <Text
-                    color={textMuted}
-                    style={{ fontSize: 9 }}
-                    maxLines={2}
-                  >
-                    {nextDayLine}
-                  </Text>
-                </>
+              {!isActive && nextDayLine ? (
+                <Text color={textMuted} style={{ fontSize: 11 }} maxLines={3}>
+                  {nextDayLine}
+                </Text>
               ) : null}
             </Column>
           </Box>

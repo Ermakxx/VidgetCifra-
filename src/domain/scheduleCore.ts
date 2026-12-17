@@ -6,6 +6,7 @@ import {
   formatCountdown,
   formatTimeRange,
   minutesUntil,
+  progressRatio,
   remainingMinutes,
 } from './timing';
 
@@ -76,6 +77,7 @@ export function resolveScheduleState(
       title: current.subject,
       subtitle: formatTimeRange(current.start, current.end),
       countdown: formatCountdown(remainingMinutes(current.end, nowIso), 'lesson'),
+      progress: progressRatio(current.start, current.end, nowIso),
       cards: selectContextCards(lessons, {
         kind: 'lesson',
         index: currentIndex,
@@ -104,6 +106,7 @@ export function resolveScheduleState(
       title: 'ПЕРЕМЕНА',
       subtitle: formatBreakRange(previous.end, upcoming.start),
       countdown: formatCountdown(minutesUntil(upcoming.start, nowIso), 'break'),
+      progress: progressRatio(previous.end, upcoming.start, nowIso),
       cards: selectContextCards(lessons, {
         kind: 'break',
         nextIndex,

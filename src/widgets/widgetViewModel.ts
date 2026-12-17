@@ -19,6 +19,10 @@ export interface ScheduleWidgetProps {
   statusTitle: string;
   statusDetail: string;
   countdown: string;
+  /** Elapsed fraction of the active lesson/break (0..1); 0 when inactive. */
+  progress: number;
+  /** "ауд. 101" during a lesson, "след. ауд. 102" during a break. */
+  roomLine: string;
   nextDaySummary: string;
   cards: [WidgetCardProps, WidgetCardProps, WidgetCardProps];
 }
@@ -84,6 +88,18 @@ function nextDaySummary(state: WidgetState): string {
   return `${formatShortDate(day.date)} · ${first.subject} · ${first.start}`;
 }
 
+function roomLine(state: WidgetState): string {
+  if (state.kind === 'lesson') {
+    const room = state.cards.find((card) => card.state === 'current')?.lesson?.room;
+    return room ? `ауд. ${room}` : '';
+  }
+  if (state.kind === 'break') {
+    const room = state.cards.find((card) => card.state === 'next')?.lesson?.room;
+    return room ? `след. ауд. ${room}` : '';
+  }
+  return '';
+}
+
 /** Pure adapter: Schedule Core state -> serialisable widget props (SPEC.md 5.2). */
 export function buildScheduleWidgetProps(
   state: WidgetState,
@@ -103,6 +119,8 @@ export function buildScheduleWidgetProps(
     statusTitle: state.title,
     statusDetail: state.subtitle ?? '',
     countdown: state.countdown ?? '',
+    progress: state.progress ?? 0,
+    roomLine: roomLine(state),
     nextDaySummary: nextDaySummary(state),
     cards: [
       mapCard(state.cards[0], labels[0]),

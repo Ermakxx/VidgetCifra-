@@ -45,6 +45,21 @@ export function formatCountdown(
   return `${minutes} ${pluralizeMinutes(minutes)} ${suffix}`;
 }
 
+export function progressRatio(
+  start: string,
+  end: string,
+  nowIso: string,
+): number {
+  const startMinutes = clockMinutes(start);
+  const endMinutes = clockMinutes(end);
+  const duration = endMinutes - startMinutes;
+  if (duration <= 0) {
+    return 0;
+  }
+  const elapsed = localNowMinutes(nowIso) - startMinutes;
+  return Math.min(1, Math.max(0, elapsed / duration));
+}
+
 export function formatTimeRange(start: string, end: string): string {
   return `${start} - ${end}`;
 }

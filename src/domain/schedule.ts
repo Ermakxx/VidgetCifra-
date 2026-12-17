@@ -37,6 +37,8 @@ export interface WidgetState {
   title: string;
   subtitle?: string;
   countdown?: string;
+  /** Elapsed fraction of the current lesson/break, clamped to 0..1. */
+  progress?: number;
   cards: [WidgetLessonCard, WidgetLessonCard, WidgetLessonCard];
   nextSchoolDay?: DaySchedule;
 }
