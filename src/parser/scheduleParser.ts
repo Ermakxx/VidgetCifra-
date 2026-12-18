@@ -77,6 +77,7 @@ function normalizeFormat(raw: Record<string, unknown>): string | undefined {
     return raw.format.trim();
   }
   if (
+    raw.isOnline === true ||
     raw.remote === true ||
     raw.distance === true ||
     raw.online === true ||

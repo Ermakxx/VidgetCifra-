@@ -6,6 +6,7 @@
 export const SCHEMA_VERSION = 1;
 
 export const SCHEMA_STATEMENTS: string[] = [
+  `PRAGMA foreign_keys = ON;`,
   `CREATE TABLE IF NOT EXISTS schedule_weeks (
     week_start TEXT PRIMARY KEY,
     week_end TEXT NOT NULL,
@@ -35,6 +36,8 @@ export const SCHEMA_STATEMENTS: string[] = [
     last_error TEXT,
     updated_at TEXT NOT NULL
   );`,
+  `DELETE FROM schedule_lessons
+    WHERE day_id NOT IN (SELECT id FROM schedule_days);`,
   `CREATE INDEX IF NOT EXISTS idx_schedule_days_week
     ON schedule_days(week_start);`,
   `CREATE INDEX IF NOT EXISTS idx_schedule_lessons_day

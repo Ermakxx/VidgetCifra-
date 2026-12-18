@@ -257,7 +257,7 @@ export interface SyncStatusInput {
 }
 
 const RELOGIN_RE =
-  /не авторизован|сессия истекла|войдите заново|unauthorized|группа не выбрана|\b401\b/i;
+  /не авторизован|сессия истекла|войдите заново|unauthorized|группа не выбрана|нет доступа к расписанию|\b401\b/i;
 
 export function needsRelogin(error?: string): boolean {
   return typeof error === 'string' && RELOGIN_RE.test(error);

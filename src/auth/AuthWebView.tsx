@@ -12,11 +12,10 @@ import {
   type WebViewProps,
 } from 'react-native-webview';
 import {
-  ZIFRA_AUTH_ME_PATH,
   ZIFRA_SITE_URL,
-  parseAuthMeResponse,
   type AuthProbeResult,
 } from './authSession';
+import { probeAuthSession, probeSessionAndClose } from './authProbe';
 import {
   createWebViewBridgeController,
   type BridgeController,
@@ -53,6 +52,7 @@ export function AuthWebView({
   const dark = useColorScheme() === 'dark';
   const webViewRef = useRef<WebViewHandle | null>(null);
   const controllerRef = useRef<BridgeController | null>(null);
+  const closingRef = useRef(false);
 
   if (!controllerRef.current) {
     controllerRef.current = createWebViewBridgeController({
@@ -73,13 +73,24 @@ export function AuthWebView({
   }, [controller, onBridgeReady]);
 
   const probeSession = () => {
-    controller
-      .request(ZIFRA_AUTH_ME_PATH, { method: 'GET' })
-      .then((response) =>
-        parseAuthMeResponse(response.status, response.body),
-      )
-      .then((result) => onAuthStateChange?.(result))
-      .catch(() => onAuthStateChange?.({ status: 'offline' }));
+    void probeAuthSession(controller).then((result) =>
+      onAuthStateChange?.(result),
+    );
+  };
+
+  const handleClose = () => {
+    if (closingRef.current) {
+      return;
+    }
+    closingRef.current = true;
+    // The login flow is an AJAX call without page navigation, so onLoadEnd
+    // can fire before the user logs in. Probe auth/me.php once more before
+    // closing to pick up the authenticated group.
+    void probeSessionAndClose(
+      () => probeAuthSession(controller),
+      (result) => onAuthStateChange?.(result),
+      onClose,
+    );
   };
 
   const handleMessage = (event: WebViewMessageEvent) => {
@@ -106,7 +117,7 @@ export function AuthWebView({
           Вход в расписание
         </Text>
         {onClose ? (
-          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+          <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
             <Text
               style={[
                 styles.closeText,

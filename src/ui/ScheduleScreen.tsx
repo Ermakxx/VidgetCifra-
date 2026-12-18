@@ -155,26 +155,27 @@ export function ScheduleScreen() {
     };
   }, []);
 
-  const handleAuthStateChange = (result: AuthProbeResult) => {
+  const handleAuthStateChange = async (result: AuthProbeResult) => {
     dispatch({ type: 'session-updated', result });
     const runtime = runtimeRef.current;
     if (!runtime) {
       return;
     }
-    void runtime
-      .saveGroupFromAuth(result)
-      .then((group) => {
-        if (group) {
-          dispatch({ type: 'group-updated', group });
-        }
-        if (result.status === 'authenticated' && group && !authSyncRef.current) {
-          authSyncRef.current = true;
-          void refreshWith(runtime).finally(() => {
-            authSyncRef.current = false;
-          });
-        }
-      })
-      .catch(() => {});
+    try {
+      const group = await runtime.saveGroupFromAuth(result);
+      if (group) {
+        dispatch({ type: 'group-updated', group });
+      }
+      if (result.status === 'authenticated' && group && !authSyncRef.current) {
+        authSyncRef.current = true;
+        void refreshWith(runtime).finally(() => {
+          authSyncRef.current = false;
+        });
+      }
+    } catch {
+      // Session state is already shown in the UI; refresh errors are surfaced
+      // by refreshWith.
+    }
   };
 
   if (state.authOpen) {
