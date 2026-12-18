@@ -2,8 +2,9 @@
  * Pure functions so session/expiry logic is covered by Jest without Android.
  */
 
-export const ZIFRA_SITE_URL = 'https://j.zifra42.ru/dist/';
-export const ZIFRA_API_BASE = 'https://j.zifra42.ru/dist/api/';
+export const ZIFRA_ORIGIN = 'https://j.zifra42.ru';
+export const ZIFRA_SITE_URL = `${ZIFRA_ORIGIN}/dist/`;
+export const ZIFRA_API_BASE = `${ZIFRA_ORIGIN}/dist/api/`;
 export const ZIFRA_AUTH_ME_PATH = 'auth/me.php';
 export const ZIFRA_SCHEDULE_PATH = '1c/schedule.php';
 

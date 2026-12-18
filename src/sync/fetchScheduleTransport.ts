@@ -1,4 +1,8 @@
-import { ZIFRA_API_BASE } from '../auth/authSession';
+import {
+  ZIFRA_API_BASE,
+  ZIFRA_ORIGIN,
+  ZIFRA_SITE_URL,
+} from '../auth/authSession';
 import type {
   ScheduleTransport,
   ScheduleTransportResponse,
@@ -51,7 +55,13 @@ export function createFetchScheduleTransport(
         response = await fetchImpl(`${ZIFRA_API_BASE}${path}`, {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            // The college site rejects API calls without a matching site
+            // Origin/Referer ("Не удалось подтвердить адрес сайта").
+            Origin: ZIFRA_ORIGIN,
+            Referer: ZIFRA_SITE_URL,
+          },
           body: JSON.stringify(body),
         });
       } catch {

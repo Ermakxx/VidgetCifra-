@@ -1,0 +1,15 @@
+appId: com.myvidget.app
+---
+# Manual refresh on an unauthenticated build with a cached group:
+# the request reaches the college API and the UI reports the expired session
+# while keeping the cached schedule visible.
+- launchApp
+- extendedWaitUntil:
+    visible: "Расписание"
+    timeout: 20000
+- tapOn: "Обновить расписание"
+- extendedWaitUntil:
+    visible: "Ошибка синхронизации"
+    timeout: 20000
+- assertVisible: "Сессия истекла.*"
+- assertVisible: "Войти заново"

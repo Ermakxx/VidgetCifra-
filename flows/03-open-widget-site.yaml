@@ -1,0 +1,12 @@
+appId: com.myvidget.app
+---
+# Requires the ScheduleWidget on the home screen. Tapping the widget opens
+# https://j.zifra42.ru/dist/ via the app's in-app WebView when MyVidget is the
+# selected handler, or via the Android chooser/system browser fallback.
+- pressKey: Home
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%, 24%"
+- extendedWaitUntil:
+    visible: "Вход в расписание|Open with|Make Chrome your own|Stay signed out|j.zifra42.ru"
+    timeout: 15000

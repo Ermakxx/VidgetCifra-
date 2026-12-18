@@ -1,0 +1,19 @@
+appId: com.myvidget.app
+---
+# Launch the app, verify the main schedule screen and open/close the
+# embedded college WebView from the personal cabinet button.
+- launchApp
+- extendedWaitUntil:
+    visible: "Расписание"
+    timeout: 20000
+- assertVisible: "УЧЕБНАЯ ГРУППА"
+- assertVisible: "Обновить расписание"
+- tapOn: "Личный кабинет"
+- extendedWaitUntil:
+    visible: "Вход в расписание"
+    timeout: 15000
+- assertVisible: "Готово"
+- tapOn: "Готово"
+- extendedWaitUntil:
+    visible: "Расписание"
+    timeout: 10000

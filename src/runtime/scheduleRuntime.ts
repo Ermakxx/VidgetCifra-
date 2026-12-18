@@ -43,6 +43,7 @@ export interface ScheduleRuntime {
   load(): Promise<ScheduleLoadResult>;
   refresh(): Promise<BackgroundSyncResult>;
   getStatus(): Promise<SyncMetadata>;
+  getGroup(): Promise<string | undefined>;
   saveGroupFromAuth(result: AuthProbeResult): Promise<string | undefined>;
   registerBackgroundSync(): Promise<void>;
 }
@@ -100,6 +101,10 @@ export function createScheduleRuntime(
 
     async getStatus(): Promise<SyncMetadata> {
       return metadataRepository.get();
+    },
+
+    async getGroup(): Promise<string | undefined> {
+      return settingsRepository.getGroup();
     },
 
     async saveGroupFromAuth(
