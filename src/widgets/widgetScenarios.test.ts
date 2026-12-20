@@ -39,7 +39,9 @@ describe('widget test scenarios (4.3, SPEC.md 6.1)', () => {
   });
 
   it('keeps the countdown text in the lesson scenario', () => {
-    expect(buildScenarioProps('lesson').countdown).toBe('75 минут до конца');
+    expect(buildScenarioProps('lesson').countdown).toBe(
+      '1 час 15 минут до конца',
+    );
   });
 
   it('keeps the real next school day in the day-finished scenario', () => {

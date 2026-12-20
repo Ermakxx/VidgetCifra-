@@ -214,7 +214,7 @@ const ScheduleWidgetView = (
 
                 <Text
                   color={accent}
-                  style={{ fontSize: 17, fontWeight: 'bold' }}
+                  style={{ fontSize: 16, fontWeight: 'bold' }}
                   maxLines={2}
                 >
                   {props.countdown}

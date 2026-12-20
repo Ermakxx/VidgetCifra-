@@ -130,7 +130,7 @@ describe('SQLite -> Schedule Core -> widget update pipeline (6.4)', () => {
       {
         kind: 'break',
         statusTitle: 'Операционные системы',
-        countdown: '480 минут до начала',
+        countdown: '8 часов до начала',
       },
     ]);
   });

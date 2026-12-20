@@ -67,7 +67,7 @@ describe('timing utilities (2.4, SPEC.md 4.1.1)', () => {
     });
 
     it('formats the countdown to the first lesson of the day', () => {
-      expect(formatCountdown(510, 'waiting')).toBe('510 минут до начала');
+      expect(formatCountdown(510, 'waiting')).toBe('8 часов 30 минут до начала');
       expect(formatCountdown(1, 'waiting')).toBe('1 минута до начала');
     });
   });
@@ -116,7 +116,7 @@ describe('timing utilities (2.4, SPEC.md 4.1.1)', () => {
 
       expect(state.kind).toBe('lesson');
       expect(state.subtitle).toBe('09:00 - 10:30');
-      expect(state.countdown).toBe('75 минут до конца');
+      expect(state.countdown).toBe('1 час 15 минут до конца');
     });
 
     it('adds a break countdown and range to the resolved state', () => {

@@ -17,6 +17,7 @@ import {
   type ScheduleRuntime,
 } from '../runtime/scheduleRuntime';
 import { getProductionRuntime } from '../runtime/productionRuntime';
+import { ensureBatteryOptimizationRequest } from '../runtime/batteryOptimizationNative';
 import { resolveWidgetTapAction } from '../widgets/widgetTapAction';
 import { ActionButton } from './components/ActionButton';
 import { DayCard } from './components/DayCard';
@@ -92,6 +93,8 @@ export function ScheduleScreen() {
 
   useEffect(() => {
     let mounted = true;
+
+    void ensureBatteryOptimizationRequest().catch(() => {});
 
     const openLaunchUrl = (url: string) => {
       const action = resolveWidgetTapAction({

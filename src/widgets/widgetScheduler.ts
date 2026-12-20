@@ -7,8 +7,11 @@ import { buildScheduleWidgetProps, type ScheduleWidgetProps } from './widgetView
  * (SPEC.md 3.4/5.1).
  */
 
-export const DEFAULT_MAX_WIDGET_TRIGGERS = 256;
+export const DEFAULT_MAX_WIDGET_TRIGGERS = 180;
 export const DAY_ROLLOVER_TIME = '00:01';
+export const NIGHT_WAIT_INTERVAL_MINUTES = 15;
+export const NIGHT_NEAR_LESSON_MINUTES = 60;
+const MINUTE_MS = 60_000;
 
 export interface WidgetTimelineEntry {
   /** Local epoch milliseconds when this snapshot should be shown. */
@@ -107,11 +110,85 @@ function addDayRollovers(
   }
 }
 
-/** Sorted unique lesson/break/day-rollover boundary timestamps after `nowIso`. */
-export function computeWidgetTriggerTimes(
+function addMinuteRange(
+  start: number,
+  end: number,
+  now: number,
+  moments: Set<number>,
+): void {
+  if (end < start) {
+    return;
+  }
+  for (let time = start; time <= end; time += MINUTE_MS) {
+    if (time > now) {
+      moments.add(time);
+    }
+  }
+}
+
+function addDayIntermediateTicks(
+  day: WeekSchedule['days'][number],
+  now: number,
+  moments: Set<number>,
+): void {
+  const lessons = day.lessons
+    .map((lesson) => ({
+      start: parseLocalBoundary(day.date, lesson.start),
+      end: parseLocalBoundary(day.date, lesson.end),
+    }))
+    .filter(
+      (lesson): lesson is { start: number; end: number } =>
+        lesson.start !== undefined &&
+        lesson.end !== undefined &&
+        lesson.end >= lesson.start,
+    )
+    .sort((a, b) => a.start - b.start);
+  if (lessons.length === 0) {
+    return;
+  }
+
+  // Active lessons and breaks between consecutive lessons tick every minute.
+  for (const lesson of lessons) {
+    addMinuteRange(lesson.start, lesson.end, now, moments);
+  }
+  for (let index = 0; index < lessons.length - 1; index += 1) {
+    const previousEnd = lessons[index].end;
+    const nextStart = lessons[index + 1].start;
+    if (nextStart > previousEnd) {
+      addMinuteRange(previousEnd, nextStart, now, moments);
+    }
+  }
+
+  // Waiting for the first lesson: every 15 minutes while more than an hour
+  // remains, then every minute during the last hour.
+  const firstStart = lessons[0].start;
+  const dayStart = parseLocalBoundary(day.date, '00:00');
+  if (dayStart === undefined) {
+    return;
+  }
+  for (
+    let time = dayStart + MINUTE_MS;
+    time <= firstStart;
+    time += MINUTE_MS
+  ) {
+    if (time <= now) {
+      continue;
+    }
+    const remaining = Math.round((firstStart - time) / MINUTE_MS);
+    if (
+      remaining <= NIGHT_NEAR_LESSON_MINUTES ||
+      remaining % NIGHT_WAIT_INTERVAL_MINUTES === 0
+    ) {
+      moments.add(time);
+    }
+  }
+}
+
+function computeTimelineTimes(
   week: WeekSchedule,
   nowIso: string,
-  limit: number = DEFAULT_MAX_WIDGET_TRIGGERS,
+  limit: number,
+  includeIntermediateTicks: boolean,
 ): number[] {
   const now = new Date(nowIso).getTime();
   if (!Number.isFinite(now) || limit <= 0) {
@@ -129,18 +206,39 @@ export function computeWidgetTriggerTimes(
         moments.add(end);
       }
     }
+    if (includeIntermediateTicks) {
+      addDayIntermediateTicks(day, now, moments);
+    }
   }
   addDayRollovers(week, now, moments);
   return [...moments].sort((a, b) => a - b).slice(0, limit);
 }
 
-/** Precomputes widget snapshots for all upcoming schedule boundaries. */
+/** Sorted unique lesson/break/day-rollover boundary timestamps after `nowIso`. */
+export function computeWidgetTriggerTimes(
+  week: WeekSchedule,
+  nowIso: string,
+  limit: number = DEFAULT_MAX_WIDGET_TRIGGERS,
+  includeIntermediateTicks = false,
+): number[] {
+  return computeTimelineTimes(week, nowIso, limit, includeIntermediateTicks);
+}
+
+/** Precomputes widget snapshots for upcoming schedule ticks. By default the
+ * timeline includes minute ticks inside active lessons/breaks and rolling
+ * night ticks so the countdown and progress bar stay live. */
 export function buildWidgetTimeline(
   week: WeekSchedule,
   nowIso: string,
   maxEntries: number = DEFAULT_MAX_WIDGET_TRIGGERS,
+  includeIntermediateTicks = true,
 ): WidgetTimelineEntry[] {
-  return computeWidgetTriggerTimes(week, nowIso, maxEntries).map((at) => {
+  return computeTimelineTimes(
+    week,
+    nowIso,
+    maxEntries,
+    includeIntermediateTicks,
+  ).map((at) => {
     const state = resolveScheduleState(week, formatLocalIso(at));
     return { at, props: buildScheduleWidgetProps(state) };
   });

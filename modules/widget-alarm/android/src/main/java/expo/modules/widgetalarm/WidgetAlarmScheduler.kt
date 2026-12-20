@@ -20,7 +20,7 @@ object WidgetAlarmScheduler {
 
   private const val PREFS_NAME = "myvidget.widget_alarm"
   private const val KEY_TIMELINE = "timeline"
-  private const val MAX_ALARMS = 256
+  private const val MAX_ALARMS = 180
 
   // expo-widgets stores snapshot props in this prefs file/key; see
   // node_modules/expo-widgets/android/.../WidgetsStorage.kt and
@@ -98,6 +98,27 @@ object WidgetAlarmScheduler {
     cancelPendingAlarms(context.applicationContext)
   }
 
+  /** Re-registers the nearest future triggers from the persisted timeline.
+   * Called after every fired alarm so the rolling window stays populated.
+   */
+  fun scheduleUpcoming(context: Context) {
+    val appContext = context.applicationContext
+    val raw = prefs(appContext).getString(KEY_TIMELINE, null) ?: return
+    val entries = runCatching { JSONArray(raw) }.getOrNull() ?: return
+    val alarmManager =
+      appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val now = System.currentTimeMillis()
+    var scheduled = 0
+    for (index in 0 until entries.length()) {
+      val entry = entries.optJSONObject(index) ?: continue
+      val at = entry.optLong("at", -1L)
+      if (at <= now) continue
+      scheduleAlarm(appContext, alarmManager, at)
+      scheduled += 1
+      if (scheduled >= MAX_ALARMS) break
+    }
+  }
+
   fun resolveFiredTimestamp(intent: Intent?): Long? {
     if (intent == null) return null
     if (intent.hasExtra(EXTRA_AT)) {
@@ -139,6 +160,7 @@ object WidgetAlarmScheduler {
       .commit()
 
     refreshWidget(appContext)
+    scheduleUpcoming(appContext)
   }
 
   private fun scheduleAlarm(

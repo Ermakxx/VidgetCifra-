@@ -12,7 +12,7 @@ describe('widget view model (4.x, SPEC.md 4.1)', () => {
     expect(props.kind).toBe('lesson');
     expect(props.statusTitle).toBe('Математика');
     expect(props.statusDetail).toBe('09:00 - 10:30');
-    expect(props.countdown).toBe('75 минут до конца');
+    expect(props.countdown).toBe('1 час 15 минут до конца');
     expect(props.cards).toEqual([
       {
         label: 'НЕТ ПАРЫ',
@@ -48,7 +48,7 @@ describe('widget view model (4.x, SPEC.md 4.1)', () => {
     expect(props.kind).toBe('break');
     expect(props.statusTitle).toBe('Математика');
     expect(props.statusDetail).toBe('09:00 - 10:30');
-    expect(props.countdown).toBe('510 минут до начала');
+    expect(props.countdown).toBe('8 часов 30 минут до начала');
     expect(props.roomLine).toBe('след. ауд. 101');
     expect(props.progress).toBe(0);
     expect(props.cards.map((card) => card.subject)).toEqual([

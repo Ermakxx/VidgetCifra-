@@ -98,32 +98,34 @@ describe('widget alarm scheduler logic (6.1, SPEC.md 5.1)', () => {
     );
 
     expect(timeline.map((entry) => entry.at)).toEqual([
-      at(14, 9, 0),
-      at(14, 10, 30),
-      at(14, 10, 45),
-      at(14, 12, 15),
+      at(14, 8, 1),
+      at(14, 8, 2),
+      at(14, 8, 3),
+      at(14, 8, 4),
     ]);
-    expect(timeline[0].props.kind).toBe('lesson');
+    expect(timeline[0].props.kind).toBe('break');
     expect(timeline[0].props.statusTitle).toBe('Математика');
-    expect(timeline[1].props.kind).toBe('break');
-    expect(timeline[1].props.statusTitle).toBe('ПЕРЕМЕНА');
-    expect(timeline[2].props.kind).toBe('lesson');
-    expect(timeline[2].props.statusTitle).toBe('История');
-    expect(timeline[3].props.kind).toBe('break');
+    expect(timeline[0].props.statusDetail).toBe('09:00 - 10:30');
+    expect(timeline[0].props.countdown).toBe('59 минут до начала');
   });
 
   it('matches Schedule Core + view model at each trigger time', () => {
-    const timeline = buildWidgetTimeline(week, '2026-12-18T08:00:00');
+    const timeline = buildWidgetTimeline(week, '2026-12-18T08:00:00', 300);
 
-    expect(timeline).toHaveLength(7);
     expect(timeline[0].props).toEqual(
       buildScheduleWidgetProps(
-        resolveScheduleState(week, '2026-12-18T09:00:00'),
+        resolveScheduleState(week, '2026-12-18T08:01:00'),
       ),
     );
-    expect(timeline[3].props.kind).toBe('day-finished');
-    expect(timeline[4].at).toBe(at(19, 0, 1));
-    expect(timeline[6].at).toBe(at(21, 0, 1));
-    expect(timeline[6].props.kind).toBe('day-off');
+    const endOfDay = timeline.find((entry) => entry.at === at(18, 12, 15));
+    expect(endOfDay?.props.kind).toBe('day-finished');
+
+    const evening = buildWidgetTimeline(week, '2026-12-18T12:30:00');
+    expect(evening.map((entry) => entry.at)).toEqual([
+      at(19, 0, 1),
+      at(20, 0, 1),
+      at(21, 0, 1),
+    ]);
+    expect(evening[0].props.kind).toBe('day-off');
   });
 });

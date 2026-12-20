@@ -17,5 +17,15 @@ class WidgetAlarmModule : Module() {
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       WidgetAlarmScheduler.cancelAlarms(context)
     }
+
+    AsyncFunction("isIgnoringBatteryOptimizations") {
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      BatteryOptimization.isIgnoringBatteryOptimizations(context)
+    }
+
+    AsyncFunction("requestIgnoreBatteryOptimizations") {
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      BatteryOptimization.requestIgnoreBatteryOptimizations(context)
+    }
   }
 }

@@ -34,7 +34,7 @@ describe('Schedule Core — resolveScheduleState (2.2, SPEC.md 6.1)', () => {
     expect(state.kind).toBe('break');
     expect(state.title).toBe('Математика');
     expect(state.subtitle).toBe('09:00 - 10:30');
-    expect(state.countdown).toBe('510 минут до начала');
+    expect(state.countdown).toBe('8 часов 30 минут до начала');
     expect(state.progress).toBe(0);
     expect(state.cards).toEqual([
       { state: 'empty' },

@@ -57,6 +57,37 @@ export function pluralizeMinutes(minutes: number): string {
   return 'минут';
 }
 
+export function pluralizeHours(hours: number): string {
+  const lastTwo = hours % 100;
+  const lastOne = hours % 10;
+
+  if (lastTwo >= 11 && lastTwo <= 14) {
+    return 'часов';
+  }
+  if (lastOne === 1) {
+    return 'час';
+  }
+  if (lastOne >= 2 && lastOne <= 4) {
+    return 'часа';
+  }
+  return 'часов';
+}
+
+/** Human-readable duration: minutes only below an hour, hours + minutes
+ * (omitting zero minutes) from 60 minutes and above. */
+export function formatDuration(minutes: number): string {
+  if (minutes < 60) {
+    return `${minutes} ${pluralizeMinutes(minutes)}`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const hourPart = `${hours} ${pluralizeHours(hours)}`;
+  if (rest === 0) {
+    return hourPart;
+  }
+  return `${hourPart} ${rest} ${pluralizeMinutes(rest)}`;
+}
+
 export type CountdownContext = 'lesson' | 'break' | 'waiting';
 
 export function formatCountdown(
@@ -69,7 +100,7 @@ export function formatCountdown(
       : context === 'break'
         ? 'до следующей пары'
         : 'до начала';
-  return `${minutes} ${pluralizeMinutes(minutes)} ${suffix}`;
+  return `${formatDuration(minutes)} ${suffix}`;
 }
 
 export function progressRatio(
