@@ -4,14 +4,14 @@
 
 ## Текущий статус
 
-- **Текущий этап:** Этап 7 — UI приложения и финальное E2E/UI тестирование (завершён); доработки по проверке релизного APK на Realme C53 (2026-12-21)
-- **Текущая задача:** live-обновление таймера/прогресс-бара по минутам, формат часов/минут в обратном отсчёте и запрос отключения оптимизации батареи (TDD)
-- **Статус:** все unit-тесты зелёные (59 suites, 320/320: 294 прежних + 26 новых), `tsc --noEmit` без ошибок; собран release APK (`android/app/build/outputs/apk/release/app-release.apk`, 77M)
+- **Текущий этап:** Этап 7 — UI приложения и финальное E2E/UI тестирование (завершён); переименование приложения и релизного APK в `CifraVidget` (2026-12-21)
+- **Текущая задача:** переименование приложения/виджета и релизного APK в `CifraVidget` (TDD)
+- **Статус:** все unit-тесты зелёные (60 suites, 323/323: 320 прежних + 3 новых), `tsc --noEmit` без ошибок; собран release APK (`android/app/build/outputs/apk/release/CifraVidget.apk`, 76M, `application-label: CifraVidget`)
 - **Ограничения проверки:** проверка на реальном устройстве Realme C53 в этой сессии не выполнялась (устройство не подключено); нативные изменения проверены сборкой release APK и contract-тестами
 
 ## Следующий шаг
 
-Показать пользователю список изменённых файлов и после подтверждения сделать коммит доработок по итогам проверки APK на Realme C53.
+Показать пользователю список изменённых файлов и после подтверждения сделать коммит переименования в `CifraVidget`.
 
 ## История изменений
 
@@ -751,3 +751,31 @@
 
 **Что дальше:**
 - Показать пользователю список изменённых файлов и после подтверждения сделать коммит доработок.
+
+### 2026-12-21 — Переименование приложения и релизного APK в `CifraVidget` (TDD)
+
+**Что сделано (RED → GREEN):**
+- RED: добавлен `src/ui/appBranding.test.ts` (3 теста: `expo.name` в `app.json` = `CifraVidget`, `EXPO_PROJECT_NAME` синхронен с `app.json`, заголовок `ScreenHeader` содержит `CIFRAVIDGET` и не содержит `MYVIDGET`) и обновлено ожидание в `src/smoke.test.ts`; прогон упал (3 failed / 1 passed).
+- GREEN:
+  - `app.json`: `expo.name` → `CifraVidget`; slug `myvidget` и Android package `com.myvidget.app` не менялись.
+  - `src/config.ts`: `EXPO_PROJECT_NAME = 'CifraVidget'`.
+  - `src/ui/components/ScreenHeader.tsx`: eyebrow-надпись `MYVIDGET` → `CIFRAVIDGET` (визуальный заголовок главного экрана).
+  - `android/app/src/main/res/values/strings.xml`: `app_name` → `CifraVidget`.
+  - `android/app/build.gradle`: `androidComponents.onVariants(selector().withBuildType("release"))` задаёт `outputFileName = "CifraVidget.apk"` (AGP 9.2.1; legacy `applicationVariants` удалён).
+
+**Проверки:**
+- `npm test`: 60 suites, 323/323 PASS (320 прежних + 3 новых; в `smoke.test.ts` обновлено ожидание имени).
+- `npx tsc --noEmit`: без ошибок.
+- `rm -rf node_modules/expo-widgets/android/build/generated/expo-widgets && cd android && ./gradlew assembleRelease --max-workers=2` → `BUILD SUCCESSFUL in 36s`; APK `android/app/build/outputs/apk/release/CifraVidget.apk` (79 872 878 bytes, 2026-12-21 01:33); старый `app-release.apk` удалён перед сборкой.
+- `aapt2 dump badging`: `application-label:'CifraVidget'`; в `output-metadata.json` `"outputFile": "CifraVidget.apk"`.
+
+**Технические решения:**
+- Технические идентификаторы не переименовывались: package `com.myvidget.app`, slug `myvidget`, БД `myvidget.db`, фоновая задача `myvidget-background-sync`, `appId` в Maestro flow — смена package сломала бы обновление установленного приложения и доступ к существующим данным, а остальные не показываются пользователю.
+- Метка самого виджета `displayName: "Расписание"` в `app.json` сохранена как функциональный заголовок виджета; в списке виджетов имя приложения отображается из `app_name` и теперь `CifraVidget`.
+- `android/` в `.gitignore`: правки `build.gradle` и `strings.xml` не попадают в git; `strings.xml` воспроизводится prebuild'ом из `app.json`, правило имени APK в `build.gradle` после `expo prebuild --clean` нужно применить повторно.
+
+**Блокеры / риски:**
+- Имя выходного APK задано только в локальном `android/app/build.gradle` (каталог вне git); для постоянного воспроизведения потребуется config plugin (не добавлялся в рамках задачи).
+
+**Что дальше:**
+- Показать пользователю список изменённых файлов и после подтверждения сделать коммит переименования.

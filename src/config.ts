@@ -1,1 +1,1 @@
-export const EXPO_PROJECT_NAME = 'MyVidget';
+export const EXPO_PROJECT_NAME = 'CifraVidget';

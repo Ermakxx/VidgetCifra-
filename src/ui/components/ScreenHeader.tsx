@@ -22,7 +22,7 @@ export function ScreenHeader({
   return (
     <View style={styles.root}>
       <View style={styles.topRow}>
-        <Text style={[styles.eyebrow, { color: theme.accent }]}>MYVIDGET</Text>
+        <Text style={[styles.eyebrow, { color: theme.accent }]}>CIFRAVIDGET</Text>
         <View
           style={[
             styles.dayChip,
