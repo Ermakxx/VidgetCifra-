@@ -8,6 +8,7 @@ import { buildScheduleWidgetProps, type ScheduleWidgetProps } from './widgetView
  */
 
 export const DEFAULT_MAX_WIDGET_TRIGGERS = 64;
+export const DAY_ROLLOVER_TIME = '00:01';
 
 export interface WidgetTimelineEntry {
   /** Local epoch milliseconds when this snapshot should be shown. */
@@ -49,7 +50,48 @@ function formatLocalIso(timestamp: number): string {
   )}`;
 }
 
-/** Sorted unique lesson/break boundary timestamps after `nowIso`. */
+function nextIsoDate(date: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) {
+    return undefined;
+  }
+  const value = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  );
+  if (Number.isNaN(value.getTime())) {
+    return undefined;
+  }
+  value.setUTCDate(value.getUTCDate() + 1);
+  return value.toISOString().slice(0, 10);
+}
+
+function addDayRollovers(
+  week: WeekSchedule,
+  now: number,
+  moments: Set<number>,
+): void {
+  if (!week.days.some((day) => day.lessons.length > 0)) {
+    return;
+  }
+  const lastDate = nextIsoDate(week.weekEnd) ?? week.weekEnd;
+  let date = week.weekStart;
+  for (let guard = 0; guard <= 370; guard += 1) {
+    const rollover = parseLocalBoundary(date, DAY_ROLLOVER_TIME);
+    if (rollover !== undefined && rollover > now) {
+      moments.add(rollover);
+    }
+    if (date === lastDate) {
+      break;
+    }
+    const next = nextIsoDate(date);
+    if (!next || next > lastDate) {
+      break;
+    }
+    date = next;
+  }
+}
+
+/** Sorted unique lesson/break/day-rollover boundary timestamps after `nowIso`. */
 export function computeWidgetTriggerTimes(
   week: WeekSchedule,
   nowIso: string,
@@ -72,6 +114,7 @@ export function computeWidgetTriggerTimes(
       }
     }
   }
+  addDayRollovers(week, now, moments);
   return [...moments].sort((a, b) => a - b).slice(0, limit);
 }
 

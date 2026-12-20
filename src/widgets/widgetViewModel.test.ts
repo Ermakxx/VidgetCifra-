@@ -41,6 +41,23 @@ describe('widget view model (4.x, SPEC.md 4.1)', () => {
     ]);
   });
 
+  it('shows waiting for the first lesson with title, time, room and countdown', () => {
+    const state = resolveScheduleState(week, '2026-12-14T00:30:00');
+    const props = buildScheduleWidgetProps(state);
+
+    expect(props.kind).toBe('break');
+    expect(props.statusTitle).toBe('Математика');
+    expect(props.statusDetail).toBe('09:00 - 10:30');
+    expect(props.countdown).toBe('510 минут до начала');
+    expect(props.roomLine).toBe('след. ауд. 101');
+    expect(props.progress).toBe(0);
+    expect(props.cards.map((card) => card.subject)).toEqual([
+      '—',
+      'Математика',
+      'История',
+    ]);
+  });
+
   it('separates the room badge from the subgroup/format details', () => {
     const state = resolveScheduleState(week, '2026-12-18T09:15:00');
     const props = buildScheduleWidgetProps(state);

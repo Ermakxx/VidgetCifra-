@@ -1,4 +1,7 @@
-import { weekWithLessonsAndEmptyDayFixture } from '../__fixtures__/schedule.fixtures';
+import {
+  emptyWeekFixture,
+  weekWithLessonsAndEmptyDayFixture,
+} from '../__fixtures__/schedule.fixtures';
 import { resolveScheduleState } from '../domain/scheduleCore';
 import type { WeekSchedule } from '../domain/schedule';
 import { InMemoryScheduleRepository } from '../storage/scheduleRepository';
@@ -58,6 +61,77 @@ describe('SQLite -> Schedule Core -> widget update pipeline (6.4)', () => {
       { kind: 'lesson', statusTitle: 'Математика' },
       { kind: 'break', statusTitle: 'ПЕРЕМЕНА' },
       { kind: 'day-finished', statusTitle: 'Учебный день окончен' },
+    ]);
+  });
+
+  it('prefers the week containing now over a newer cached week', async () => {
+    const repository = new InMemoryScheduleRepository();
+    const newerWeek: WeekSchedule = {
+      weekStart: '2026-12-21',
+      weekEnd: '2026-12-27',
+      days: [],
+    };
+    await repository.replaceSnapshot(week);
+    await repository.replaceSnapshot(newerWeek);
+    const updates: Array<{ kind: string; statusTitle: string }> = [];
+    const pipeline = createWidgetUpdatePipeline({
+      scheduleRepository: repository,
+      target: {
+        updateSnapshot: (props) =>
+          updates.push({ kind: props.kind, statusTitle: props.statusTitle }),
+      },
+      now: () => '2026-12-14T09:15:00',
+    });
+
+    await pipeline.update();
+
+    expect(updates).toEqual([{ kind: 'lesson', statusTitle: 'Математика' }]);
+  });
+
+  it('resolves the new week waiting state at Monday 00:30 after refresh', async () => {
+    const repository = new InMemoryScheduleRepository();
+    await repository.replaceSnapshot(week);
+    await repository.replaceSnapshot({
+      weekStart: '2026-12-21',
+      weekEnd: '2026-12-27',
+      days: [
+        {
+          date: '2026-12-21',
+          lessons: [
+            {
+              id: 'mon-new-1',
+              subject: 'Операционные системы',
+              room: '2306',
+              start: '08:30',
+              end: '09:45',
+            },
+          ],
+        },
+      ],
+    });
+    const updates: Array<{ kind: string; statusTitle: string; countdown: string }> = [];
+    const pipeline = createWidgetUpdatePipeline({
+      scheduleRepository: repository,
+      target: {
+        updateSnapshot: (props) =>
+          updates.push({
+            kind: props.kind,
+            statusTitle: props.statusTitle,
+            countdown: props.countdown,
+          }),
+      },
+      now: () => '2026-12-21T00:30:00',
+    });
+
+    const result = await pipeline.update();
+
+    expect(result.week?.weekStart).toBe('2026-12-21');
+    expect(updates).toEqual([
+      {
+        kind: 'break',
+        statusTitle: 'Операционные системы',
+        countdown: '480 минут до начала',
+      },
     ]);
   });
 

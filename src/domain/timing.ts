@@ -36,12 +36,18 @@ export function pluralizeMinutes(minutes: number): string {
   return 'минут';
 }
 
+export type CountdownContext = 'lesson' | 'break' | 'waiting';
+
 export function formatCountdown(
   minutes: number,
-  context: 'lesson' | 'break',
+  context: CountdownContext,
 ): string {
   const suffix =
-    context === 'lesson' ? 'до конца' : 'до следующей пары';
+    context === 'lesson'
+      ? 'до конца'
+      : context === 'break'
+        ? 'до следующей пары'
+        : 'до начала';
   return `${minutes} ${pluralizeMinutes(minutes)} ${suffix}`;
 }
 

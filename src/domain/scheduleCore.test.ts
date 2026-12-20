@@ -28,6 +28,21 @@ describe('Schedule Core — resolveScheduleState (2.2, SPEC.md 6.1)', () => {
     ]);
   });
 
+  it('waits for the first lesson before it starts instead of reporting day finished', () => {
+    const state = resolveScheduleState(week, '2026-12-14T00:30:00');
+
+    expect(state.kind).toBe('break');
+    expect(state.title).toBe('Математика');
+    expect(state.subtitle).toBe('09:00 - 10:30');
+    expect(state.countdown).toBe('510 минут до начала');
+    expect(state.progress).toBe(0);
+    expect(state.cards).toEqual([
+      { state: 'empty' },
+      { state: 'next', lesson: week.days[0].lessons[0] },
+      { state: 'next', lesson: week.days[0].lessons[1] },
+    ]);
+  });
+
   it('reports the last lesson of the day and fills the previous slots', () => {
     const state = resolveScheduleState(week, '2026-12-14T15:00:00');
 

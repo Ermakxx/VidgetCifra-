@@ -65,6 +65,11 @@ describe('timing utilities (2.4, SPEC.md 4.1.1)', () => {
         '21 минута до следующей пары',
       );
     });
+
+    it('formats the countdown to the first lesson of the day', () => {
+      expect(formatCountdown(510, 'waiting')).toBe('510 минут до начала');
+      expect(formatCountdown(1, 'waiting')).toBe('1 минута до начала');
+    });
   });
 
   describe('progressRatio', () => {

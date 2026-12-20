@@ -90,10 +90,14 @@ export function resolveScheduleState(
     (lesson) => nowMinutes < lessonStartMinutes(lesson),
   );
   if (nextIndex === 0) {
+    const upcoming = lessons[0];
     return {
-      kind: 'day-off',
-      title: 'Учебный день окончен',
-      cards: emptyCards,
+      kind: 'break',
+      title: upcoming.subject,
+      subtitle: formatTimeRange(upcoming.start, upcoming.end),
+      countdown: formatCountdown(minutesUntil(upcoming.start, nowIso), 'waiting'),
+      progress: progressRatio(upcoming.start, upcoming.end, nowIso),
+      cards: selectContextCards(lessons, { kind: 'break', nextIndex: 0 }),
       ...(nextSchoolDay ? { nextSchoolDay } : {}),
     };
   }

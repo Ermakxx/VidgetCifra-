@@ -1,6 +1,7 @@
 import type { WeekSchedule } from '../domain/schedule';
 import { resolveScheduleState } from '../domain/scheduleCore';
 import type { ScheduleRepository } from '../storage/scheduleRepository';
+import { currentWeekStart } from '../sync/scheduleSyncService';
 import type { WidgetUpdateTarget } from './widgetUpdater';
 import {
   buildScheduleWidgetProps,
@@ -42,7 +43,10 @@ export function createWidgetUpdatePipeline(
   return {
     async update(explicitNowIso?: string): Promise<WidgetUpdateResult> {
       const nowIso = explicitNowIso ?? now();
-      const week = await scheduleRepository.getLatest();
+      const currentWeek = await scheduleRepository.getWeek(
+        currentWeekStart(nowIso),
+      );
+      const week = currentWeek ?? (await scheduleRepository.getLatest());
       if (!week) {
         return { updated: false, nowIso };
       }
