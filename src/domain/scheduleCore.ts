@@ -5,17 +5,14 @@ import {
   formatBreakRange,
   formatCountdown,
   formatTimeRange,
+  localDateString,
+  localNowMinutes,
   minutesUntil,
   progressRatio,
   remainingMinutes,
 } from './timing';
 
 type TimeParts = { hours: number; minutes: number };
-
-function parseDate(date: string): Date {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day));
-}
 
 function parseTime(time: string): TimeParts {
   const [hours, minutes] = time.split(':').map(Number);
@@ -35,7 +32,7 @@ function lessonEndMinutes(lesson: Lesson): number {
 }
 
 function findDay(week: WeekSchedule, nowIso: string): DaySchedule | undefined {
-  const currentDate = nowIso.slice(0, 10);
+  const currentDate = localDateString(nowIso);
   return week.days.find((day) => day.date === currentDate);
 }
 
@@ -46,7 +43,6 @@ export function resolveScheduleState(
   week: WeekSchedule,
   nowIso: string,
 ): WidgetState {
-  const now = new Date(nowIso);
   const day = findDay(week, nowIso);
   const nextSchoolDay = selectNextSchoolDay(week, nowIso);
   const emptyCards = selectContextCards([], { kind: 'day-off' });
@@ -63,7 +59,7 @@ export function resolveScheduleState(
   const lessons = [...day.lessons].sort(
     (a, b) => lessonStartMinutes(a) - lessonStartMinutes(b),
   );
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const nowMinutes = localNowMinutes(nowIso);
   const currentIndex = lessons.findIndex(
     (lesson) =>
       nowMinutes >= lessonStartMinutes(lesson) &&

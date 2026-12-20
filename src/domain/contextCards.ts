@@ -40,6 +40,26 @@ export function selectContextCards(
       if (!current) {
         return emptyCards();
       }
+      const samePair = (other: Lesson) =>
+        other.start === current.start && other.end === current.end;
+      let runStart = context.index;
+      while (runStart > 0 && samePair(lessons[runStart - 1])) {
+        runStart -= 1;
+      }
+      let runEnd = context.index;
+      while (runEnd < lessons.length - 1 && samePair(lessons[runEnd + 1])) {
+        runEnd += 1;
+      }
+      // Parallel subgroup lessons during the same pair are all "current".
+      if (runEnd > runStart) {
+        const parallel = lessons.slice(runStart, runEnd + 1);
+        const previous = at(lessons, runStart - 1);
+        return [
+          neighbor('past', previous),
+          card('current', parallel[0]),
+          card('current', parallel[1]),
+        ];
+      }
       return [
         neighbor('past', at(lessons, context.index - 1)),
         card('current', current),

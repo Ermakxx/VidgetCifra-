@@ -17,7 +17,7 @@ import {
   width,
 } from '@expo/ui/jetpack-compose/modifiers';
 import { createWidget } from 'expo-widgets';
-import { initialWidgetProps } from './widgetScenarios';
+import { emptyWidgetProps } from './widgetScenarios';
 import type { ScheduleWidgetProps } from './widgetViewModel';
 
 /** Home screen widget: left focus card + right column of 3 context cards
@@ -335,5 +335,5 @@ const ScheduleWidgetView = (
 export default createWidget(
   'ScheduleWidget',
   ScheduleWidgetView,
-  initialWidgetProps,
+  emptyWidgetProps,
 );

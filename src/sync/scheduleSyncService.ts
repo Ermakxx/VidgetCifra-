@@ -7,6 +7,7 @@ import {
 import type { ScheduleRepository } from '../storage/scheduleRepository';
 import type { SyncMetadataRepository } from '../storage/syncMetadataRepository';
 import type { LessonTimeSlot } from '../parser/scheduleParser';
+import { localDateString } from '../domain/timing';
 import {
   createZifraScheduleClient,
   type ScheduleTransport,
@@ -22,9 +23,9 @@ export interface ZifraSyncDependencies {
   fresh?: boolean;
 }
 
-/** Monday (YYYY-MM-DD) of the ISO week containing `nowIso` (UTC date part). */
+/** Monday (YYYY-MM-DD) of the ISO week containing `nowIso` in local time. */
 export function currentWeekStart(nowIso: string): string {
-  const datePart = nowIso.slice(0, 10);
+  const datePart = localDateString(nowIso);
   const [year, month, day] = datePart.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   const weekday = date.getUTCDay();

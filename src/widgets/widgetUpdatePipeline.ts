@@ -22,6 +22,10 @@ export interface WidgetUpdatePipelineDependencies {
   target: WidgetUpdateTarget;
   now: () => string;
   scheduler?: WidgetAlarmSchedulerCallback;
+  /** Neutral props pushed when the local database has no week yet. */
+  emptyProps?: ScheduleWidgetProps;
+  /** Called after pushing empty props, e.g. to clear stale native alarms. */
+  onEmpty?: () => void | Promise<void>;
 }
 
 export interface WidgetUpdateResult {
@@ -38,7 +42,8 @@ export interface WidgetUpdatePipeline {
 export function createWidgetUpdatePipeline(
   dependencies: WidgetUpdatePipelineDependencies,
 ): WidgetUpdatePipeline {
-  const { scheduleRepository, target, now, scheduler } = dependencies;
+  const { scheduleRepository, target, now, scheduler, emptyProps, onEmpty } =
+    dependencies;
 
   return {
     async update(explicitNowIso?: string): Promise<WidgetUpdateResult> {
@@ -48,7 +53,14 @@ export function createWidgetUpdatePipeline(
       );
       const week = currentWeek ?? (await scheduleRepository.getLatest());
       if (!week) {
-        return { updated: false, nowIso };
+        if (!emptyProps) {
+          return { updated: false, nowIso };
+        }
+        target.updateSnapshot(emptyProps);
+        if (onEmpty) {
+          await onEmpty();
+        }
+        return { updated: true, nowIso, props: emptyProps };
       }
 
       const state = resolveScheduleState(week, nowIso);

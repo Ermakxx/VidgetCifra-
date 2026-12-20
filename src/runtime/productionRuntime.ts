@@ -14,6 +14,7 @@ import {
   createWidgetAlarmScheduler,
   type WidgetAlarmScheduler,
 } from '../widgets/widgetAlarmScheduler';
+import { emptyWidgetProps } from '../widgets/widgetScenarios';
 import { createWidgetUpdatePipeline } from '../widgets/widgetUpdatePipeline';
 import {
   createScheduleRuntime,
@@ -47,13 +48,17 @@ async function buildProductionRuntime(
   const metadataRepository = createSqliteSyncMetadataRepository(db);
   const settingsRepository = createSqliteSettingsRepository(db);
 
-  const scheduler =
-    options.alarmScheduler ??
-    createWidgetAlarmScheduler(
-      createWidgetAlarmBridge(
-        requireNativeModule<NativeWidgetAlarmModule>('WidgetAlarm'),
-      ),
+  let cancelAlarms: (() => void | Promise<void>) | undefined;
+  let scheduler: WidgetAlarmScheduler;
+  if (options.alarmScheduler) {
+    scheduler = options.alarmScheduler;
+  } else {
+    const bridge = createWidgetAlarmBridge(
+      requireNativeModule<NativeWidgetAlarmModule>('WidgetAlarm'),
     );
+    scheduler = createWidgetAlarmScheduler(bridge);
+    cancelAlarms = () => bridge.cancelAlarms();
+  }
 
   const target = options.widgetTarget ?? {
     updateSnapshot: (props: Parameters<typeof ScheduleWidget.updateSnapshot>[0]) =>
@@ -65,6 +70,8 @@ async function buildProductionRuntime(
     target,
     now,
     scheduler,
+    emptyProps: emptyWidgetProps,
+    ...(cancelAlarms ? { onEmpty: cancelAlarms } : {}),
   });
 
   const transport = createFetchScheduleTransport((url, init) =>

@@ -38,7 +38,12 @@ export function createSqliteSettingsRepository(
     if (!initialized) {
       initialized = db
         .runAsync(CREATE_SETTINGS_TABLE, [] as SqliteParams)
-        .then(() => undefined);
+        .then(() => undefined)
+        .catch((error) => {
+          // Allow a later call to retry after a transient database error.
+          initialized = undefined;
+          throw error;
+        });
     }
     return initialized;
   }

@@ -74,11 +74,18 @@ export function createScheduleRuntime(
   const runner = createBackgroundSyncRunner({
     syncService: {
       async refresh(): Promise<OfflineRefreshResult> {
-        const group = (await settingsRepository.getGroup())?.trim();
-        if (!group) {
-          throw new Error('Группа не выбрана. Войдите в расписание');
+        try {
+          const group = (await settingsRepository.getGroup())?.trim();
+          if (!group) {
+            throw new Error('Группа не выбрана. Войдите в расписание');
+          }
+          return await createSyncService(group).refresh();
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          await metadataRepository.markFailure(message, now());
+          throw error;
         }
-        return createSyncService(group).refresh();
       },
     },
     pipeline,

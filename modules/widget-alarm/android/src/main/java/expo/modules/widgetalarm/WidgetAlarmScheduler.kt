@@ -20,6 +20,7 @@ object WidgetAlarmScheduler {
 
   private const val PREFS_NAME = "myvidget.widget_alarm"
   private const val KEY_TIMELINE = "timeline"
+  private const val MAX_ALARMS = 256
 
   // expo-widgets stores snapshot props in this prefs file/key; see
   // node_modules/expo-widgets/android/.../WidgetsStorage.kt and
@@ -31,24 +32,65 @@ object WidgetAlarmScheduler {
   fun scheduleTimeline(context: Context, entriesJson: String) {
     val appContext = context.applicationContext
     val entries = JSONArray(entriesJson)
-    val parsed = ArrayList<Pair<Long, JSONObject>>()
+    // Deduplicate by trigger timestamp (last snapshot wins) and cap the
+    // number of exact alarms to stay within Android's per-app alarm budget.
+    val byTimestamp = LinkedHashMap<Long, JSONObject>()
     for (index in 0 until entries.length()) {
       val entry = entries.optJSONObject(index) ?: continue
       if (!entry.has("at")) continue
       val at = entry.optLong("at", -1L)
       val props = entry.optJSONObject("props") ?: continue
       if (at > 0L) {
-        parsed.add(at to props)
+        byTimestamp[at] = props
       }
+    }
+    val parsed = byTimestamp.entries
+      .sortedBy { it.key }
+      .take(MAX_ALARMS)
+      .map { it.key to it.value }
+
+    val normalized = JSONArray()
+    for ((at, props) in parsed) {
+      normalized.put(
+        JSONObject()
+          .put("at", at)
+          .put("props", props)
+      )
     }
 
     cancelPendingAlarms(appContext)
-    prefs(appContext).edit().putString(KEY_TIMELINE, entriesJson).commit()
+    prefs(appContext).edit()
+      .putString(KEY_TIMELINE, normalized.toString())
+      .commit()
 
     val alarmManager =
       appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     for ((at, _) in parsed) {
       scheduleAlarm(appContext, alarmManager, at)
+    }
+  }
+
+  /** Re-registers future alarms from the persisted timeline after boot. */
+  fun restoreAlarms(context: Context) {
+    val appContext = context.applicationContext
+    val raw = prefs(appContext).getString(KEY_TIMELINE, null) ?: return
+    val entries = runCatching { JSONArray(raw) }.getOrNull() ?: return
+    val alarmManager =
+      appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val now = System.currentTimeMillis()
+    var hasPastEntries = false
+    for (index in 0 until entries.length()) {
+      val entry = entries.optJSONObject(index) ?: continue
+      val at = entry.optLong("at", -1L)
+      if (at <= 0L) continue
+      if (at > now) {
+        scheduleAlarm(appContext, alarmManager, at)
+      } else {
+        hasPastEntries = true
+      }
+    }
+    if (hasPastEntries) {
+      applyEntryForTimestamp(appContext, now)
     }
   }
 
@@ -113,20 +155,32 @@ object WidgetAlarmScheduler {
         true
       }
       if (canExact) {
-        alarmManager.setExactAndAllowWhileIdle(
-          AlarmManager.RTC_WAKEUP,
-          at,
-          pendingIntent
-        )
-      } else {
+        try {
+          alarmManager.setExactAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            at,
+            pendingIntent
+          )
+          return
+        } catch (_: SecurityException) {
+          // Permission can be revoked between the check and the call.
+        }
+      }
+      try {
         alarmManager.setAndAllowWhileIdle(
           AlarmManager.RTC_WAKEUP,
           at,
           pendingIntent
         )
+      } catch (_: SecurityException) {
+        // Ignore alarms that the platform refuses to schedule.
       }
     } else {
-      alarmManager.setExact(AlarmManager.RTC_WAKEUP, at, pendingIntent)
+      try {
+        alarmManager.setExact(AlarmManager.RTC_WAKEUP, at, pendingIntent)
+      } catch (_: SecurityException) {
+        // Ignore alarms that the platform refuses to schedule.
+      }
     }
   }
 

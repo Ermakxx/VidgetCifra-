@@ -6,6 +6,8 @@
  */
 export interface Lesson {
   id: string;
+  /** Source pair number (e.g. 5 when the day starts with the 5th slot). */
+  number?: number;
   subject: string;
   room?: string;
   start: string;

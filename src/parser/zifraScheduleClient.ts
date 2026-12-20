@@ -1,6 +1,7 @@
 import type { WeekSchedule } from '../domain/schedule';
 import { isSessionExpiredPayload, ZIFRA_SCHEDULE_PATH } from '../auth/authSession';
 import {
+  parseIsoDate,
   parseWeekResponses,
   ScheduleApiError,
   type LessonTimeSlot,
@@ -34,11 +35,6 @@ export class SessionExpiredError extends Error {
     super(message);
     this.name = 'SessionExpiredError';
   }
-}
-
-function parseIsoDate(date: string): Date {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day));
 }
 
 function addDays(date: string, days: number): string {
@@ -100,6 +96,7 @@ export function createZifraScheduleClient(
 
   return {
     async fetchWeek(weekStart: string): Promise<WeekSchedule> {
+      parseIsoDate(weekStart);
       const dates = Array.from({ length: 7 }, (_, index) =>
         addDays(weekStart, index),
       );

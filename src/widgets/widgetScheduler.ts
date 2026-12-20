@@ -7,7 +7,7 @@ import { buildScheduleWidgetProps, type ScheduleWidgetProps } from './widgetView
  * (SPEC.md 3.4/5.1).
  */
 
-export const DEFAULT_MAX_WIDGET_TRIGGERS = 64;
+export const DEFAULT_MAX_WIDGET_TRIGGERS = 256;
 export const DAY_ROLLOVER_TIME = '00:01';
 
 export interface WidgetTimelineEntry {
@@ -37,7 +37,17 @@ function parseLocalBoundary(date: string, time: string): number | undefined {
   ) {
     return undefined;
   }
-  return new Date(year, month - 1, day, hours, minutes, 0, 0).getTime();
+  const value = new Date(year, month - 1, day, hours, minutes, 0, 0);
+  if (
+    value.getFullYear() !== year ||
+    value.getMonth() !== month - 1 ||
+    value.getDate() !== day ||
+    value.getHours() !== hours ||
+    value.getMinutes() !== minutes
+  ) {
+    return undefined;
+  }
+  return value.getTime();
 }
 
 function formatLocalIso(timestamp: number): string {
@@ -55,10 +65,16 @@ function nextIsoDate(date: string): string | undefined {
   if (!match) {
     return undefined;
   }
-  const value = new Date(
-    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
-  );
-  if (Number.isNaN(value.getTime())) {
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const value = new Date(Date.UTC(year, month - 1, day));
+  if (
+    Number.isNaN(value.getTime()) ||
+    value.getUTCFullYear() !== year ||
+    value.getUTCMonth() !== month - 1 ||
+    value.getUTCDate() !== day
+  ) {
     return undefined;
   }
   value.setUTCDate(value.getUTCDate() + 1);

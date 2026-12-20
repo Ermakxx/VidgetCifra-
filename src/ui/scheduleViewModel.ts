@@ -1,5 +1,9 @@
 import type { AuthProbeResult } from '../auth/authSession';
 import type { Lesson, WeekSchedule } from '../domain/schedule';
+import {
+  localDateString,
+  localNowMinutes,
+} from '../domain/timing';
 import type { SyncMetadata } from '../storage/syncMetadataRepository';
 import { currentWeekStart } from '../sync/scheduleSyncService';
 
@@ -120,7 +124,7 @@ export function formatRelativeDateTime(
   const [, year, month, day, hours, minutes] = match;
   const datePart = `${year}-${month}-${day}`;
   const time = `${hours}:${minutes}`;
-  const today = nowIso.slice(0, 10);
+  const today = localDateString(nowIso);
 
   if (datePart === today) {
     return `Сегодня, ${time}`;
@@ -175,8 +179,8 @@ function lessonNotes(lesson: Lesson): string[] {
 }
 
 function buildDay(day: WeekSchedule['days'][number], nowIso: string): DayViewModel {
-  const today = nowIso.slice(0, 10);
-  const nowMinutes = clockMinutes(nowIso.slice(11, 16));
+  const today = localDateString(nowIso);
+  const nowMinutes = localNowMinutes(nowIso);
   const index = weekdayIndex(day.date);
   const isWeekend = index !== undefined && index >= 5;
   const isToday = day.date === today;
@@ -193,7 +197,7 @@ function buildDay(day: WeekSchedule['days'][number], nowIso: string): DayViewMod
     const isPastLesson = isPast || (isToday && nowMinutes >= end);
     return {
       id: lesson.id,
-      number: position + 1,
+      number: lesson.number ?? position + 1,
       subject: lesson.subject,
       timeRange: `${lesson.start} - ${lesson.end}`,
       ...(lesson.room ? { room: lesson.room } : {}),

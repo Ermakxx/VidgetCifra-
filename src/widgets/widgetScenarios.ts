@@ -36,6 +36,30 @@ export function buildScenarioProps(id: WidgetScenarioId): ScheduleWidgetProps {
   return buildScheduleWidgetProps(state);
 }
 
+/** Neutral widget state used before any schedule has been loaded. */
+export function buildEmptyWidgetProps(): ScheduleWidgetProps {
+  const emptyCard = {
+    label: 'НЕТ ПАРЫ',
+    subject: '—',
+    room: '',
+    detail: '',
+    timeRange: '',
+    tone: 'empty' as const,
+  };
+  return {
+    kind: 'day-off',
+    statusTitle: 'Расписание не загружено',
+    statusDetail: '',
+    countdown: '',
+    progress: 0,
+    roomLine: '',
+    nextDaySummary: '',
+    cards: [{ ...emptyCard }, { ...emptyCard }, { ...emptyCard }],
+  };
+}
+
+export const emptyWidgetProps: ScheduleWidgetProps = buildEmptyWidgetProps();
+
 /** Initial props for the native widget before the app pushes an update. */
 export const initialWidgetProps: ScheduleWidgetProps =
   buildScenarioProps('lesson');

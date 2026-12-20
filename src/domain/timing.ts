@@ -7,9 +7,30 @@ function clockMinutes(clock: string): number {
   return hours * 60 + minutes;
 }
 
-function localNowMinutes(nowIso: string): number {
+/** Local calendar date (YYYY-MM-DD) of a timestamp, honouring explicit
+ * timezone offsets. Plain date-only strings are returned untouched.
+ */
+export function localDateString(nowIso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(nowIso)) {
+    return nowIso;
+  }
+  const date = new Date(nowIso);
+  if (Number.isNaN(date.getTime())) {
+    return nowIso.slice(0, 10);
+  }
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate(),
+  )}`;
+}
+
+export function localNowMinutes(nowIso: string): number {
   const now = new Date(nowIso);
-  return now.getHours() * 60 + now.getMinutes();
+  if (!Number.isNaN(now.getTime())) {
+    return now.getHours() * 60 + now.getMinutes();
+  }
+  const match = /[T ](\d{1,2}):(\d{2})/.exec(nowIso);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : 0;
 }
 
 export function remainingMinutes(end: string, nowIso: string): number {

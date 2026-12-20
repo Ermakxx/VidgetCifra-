@@ -43,6 +43,8 @@ const CARD_TONES: Record<WidgetLessonCard['state'], WidgetCardTone> = {
 
 /** The third card is the lesson after the next one — it must not repeat "СЛЕДУЮЩАЯ". */
 const FOLLOW_UP_LABEL = 'ДАЛЬШЕ';
+/** Parallel subgroup lessons of the same upcoming pair share the time slot. */
+const SAME_PAIR_LABEL = 'ТА ЖЕ ПАРА';
 
 function lessonDetail(lesson: Lesson): string {
   return [lesson.subgroup, lesson.format].filter(Boolean).join(' · ');
@@ -81,7 +83,9 @@ export function formatShortDate(isoDate: string): string {
 
 function nextDaySummary(state: WidgetState): string {
   const day = state.nextSchoolDay;
-  const first = day?.lessons[0];
+  const first = day
+    ? [...day.lessons].sort((a, b) => a.start.localeCompare(b.start))[0]
+    : undefined;
   if (!day || !first) {
     return '';
   }
@@ -110,8 +114,18 @@ export function buildScheduleWidgetProps(
     }
     const previousNext = state.cards
       .slice(0, index)
-      .some((previous) => previous.state === 'next');
-    return previousNext ? FOLLOW_UP_LABEL : CARD_LABELS.next;
+      .find((previous) => previous.state === 'next');
+    if (!previousNext) {
+      return CARD_LABELS.next;
+    }
+    const previousLesson = previousNext.lesson;
+    const currentLesson = card.lesson;
+    const samePair =
+      previousLesson !== undefined &&
+      currentLesson !== undefined &&
+      previousLesson.start === currentLesson.start &&
+      previousLesson.end === currentLesson.end;
+    return samePair ? SAME_PAIR_LABEL : FOLLOW_UP_LABEL;
   });
 
   return {

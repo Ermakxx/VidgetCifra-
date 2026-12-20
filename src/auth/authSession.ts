@@ -77,20 +77,20 @@ export function parseAuthMeResponse(
 }
 
 const SESSION_EXPIRED_RE =
-  /не авторизован|сессия истекла|войдите заново|unauthorized/i;
+  /не авторизован|сессия истекла|войдите заново|unauthorized|нет доступа к расписанию/i;
 
-/** Recognises a 401 or the server's session-expired error body. */
+/** Recognises a 401/403 or the server's session-expired error body. */
 export function isSessionExpiredPayload(
   httpStatus: number,
   payload: unknown,
 ): boolean {
-  if (httpStatus === 401) {
+  if (httpStatus === 401 || httpStatus === 403) {
     return true;
   }
   if (!isRecord(payload)) {
     return false;
   }
-  if (payload.status === 401) {
+  if (payload.status === 401 || payload.status === 403) {
     return true;
   }
   const error = payload.error;

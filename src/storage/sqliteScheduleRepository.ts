@@ -9,6 +9,7 @@ export type SqliteParams = Array<string | number | null>;
 export interface SqliteDatabase {
   runAsync(sql: string, params: SqliteParams): Promise<{ changes: number }>;
   getAllAsync<T>(sql: string, params: SqliteParams): Promise<T[]>;
+  withTransactionAsync?(task: () => Promise<void>): Promise<void>;
 }
 
 export interface WeekRow {
@@ -38,17 +39,28 @@ export function encodeLessonId(
   weekStart: string,
   date: string,
   lessonId: string,
+  number?: number,
 ): string {
-  return `${weekStart}|${date}|${lessonId}`;
+  const body =
+    number !== undefined ? `#${number}|${lessonId}` : lessonId;
+  return `${weekStart}|${date}|${body}`;
 }
 
 function decodeLessonId(
   encoded: string,
   weekStart: string,
   date: string,
-): string {
+): { id: string; number?: number } {
   const prefix = `${weekStart}|${date}|`;
-  return encoded.startsWith(prefix) ? encoded.slice(prefix.length) : encoded;
+  const body = encoded.startsWith(prefix) ? encoded.slice(prefix.length) : encoded;
+  const match = /^#(\d+)\|/.exec(body);
+  if (match) {
+    return {
+      id: body.slice(match[0].length),
+      number: Number(match[1]),
+    };
+  }
+  return { id: body };
 }
 
 /** Build all statements needed to atomically replace one week snapshot. */
@@ -87,7 +99,12 @@ export function buildReplaceStatements(
           ?, ?, ?, ?, ?, ?, ?
         )`,
         params: [
-          encodeLessonId(week.weekStart, day.date, lesson.id),
+          encodeLessonId(
+            week.weekStart,
+            day.date,
+            lesson.id,
+            lesson.number,
+          ),
           week.weekStart,
           day.date,
           index + 1,
@@ -132,8 +149,16 @@ export function mapWeekRows(
       continue;
     }
 
+    const decodedId = decodeLessonId(
+      row.lessonId,
+      weekRow.weekStart,
+      row.date,
+    );
     const lesson: Lesson = {
-      id: decodeLessonId(row.lessonId, weekRow.weekStart, row.date),
+      id: decodedId.id,
+      ...(decodedId.number !== undefined
+        ? { number: decodedId.number }
+        : {}),
       subject: row.subject,
       start: row.startTime,
       end: row.endTime,
@@ -196,8 +221,15 @@ export function createSqliteScheduleRepository(
         week,
         new Date().toISOString(),
       );
-      for (const statement of statements) {
-        await db.runAsync(statement.sql, statement.params);
+      const runAll = async () => {
+        for (const statement of statements) {
+          await db.runAsync(statement.sql, statement.params);
+        }
+      };
+      if (typeof db.withTransactionAsync === 'function') {
+        await db.withTransactionAsync(runAll);
+      } else {
+        await runAll();
       }
     },
 
